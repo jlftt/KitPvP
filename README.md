@@ -15,3 +15,5 @@ The below links require being logged into a GitHub account.
 ## Quick Links
 * [Plugin Page](https://www.spigotmc.org/resources/27107/)
 * [Wiki](https://github.com/cervinakuy/KitPvP/wiki)
+## Build
+`mvn package` builds `target/KitPvP-<version>.jar`. GitHub Actions (`.github/workflows/build.yml`) runs the same build on every push and keeps the jar as the run's artifact.
