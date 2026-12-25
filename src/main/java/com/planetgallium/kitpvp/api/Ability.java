@@ -71,7 +71,7 @@ public class Ability {
         for (PotionEffect effect : effects) {
             String type = effect.getType().getName();
             int amplifierNonZeroBased = effect.getAmplifier() + 1;
-            int durationSeconds = effect.getDuration() / 20;
+            int durationSeconds = effect.getDuration() < 0 ? -1 : effect.getDuration() / 20; // -1: infinite
 
             resource.set("Effects." + type + ".Amplifier", amplifierNonZeroBased);
             resource.set("Effects." + type + ".Duration", durationSeconds);

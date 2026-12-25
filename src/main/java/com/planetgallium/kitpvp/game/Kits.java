@@ -106,7 +106,7 @@ public class Kits {
             int amplifier = effect.getAmplifier();
             int duration = effect.getDuration();
             int amplifierNonZeroBased = amplifier + 1;
-            int durationSeconds = duration / 20;
+            int durationSeconds = duration < 0 ? -1 : duration / 20; // -1: infinite
 
             kit.addEffect(type, amplifierNonZeroBased, durationSeconds);
         }

@@ -293,8 +293,10 @@ public class DeathListener implements Listener {
 		if (killer != null) {
 			deathMessage = deathMessage.replace("%killer%", killer.getName())
 					.replace("%killer_health%", String.valueOf(Toolkit.round(killer.getHealth(), 2)));
-		} else {
-			deathMessage = config.fetchString("Death.Messages.Unknown"); // if killer is null (left the server, or some other unknown reason)
+		} else if (deathMessage.contains("%killer%")) {
+			// The killer is no longer here to be named (left the server or the world). Void, Fall, Fire and
+			// Explosion name nobody and keep their own message.
+			deathMessage = config.fetchString("Death.Messages.Unknown");
 		}
 
 		if (victim != null) {

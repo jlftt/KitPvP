@@ -11,7 +11,6 @@ import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
 
-import com.google.common.base.Preconditions;
 
 public class Infoboard {
 	
@@ -21,15 +20,15 @@ public class Infoboard {
     private String tag;
     private int lastSentCount;
 
-    public Infoboard(final Scoreboard scoreboard2, final String title) {
+    public Infoboard(final Scoreboard scoreboard2, String title) {
         this.list = new ArrayList<ScoreboardText>();
         this.tag = "PlaceHolder";
         this.lastSentCount = -1;
         if (title.length() > 32) {
             Toolkit.printToConsole("&7[&b&lKIT-PVP&7] &cScoreboard title in scoreboard.yml is too long;" +
-                    " must be less than or equal to 32 characters. Scoreboard will not display.");
+                    " must be less than or equal to 32 characters. It has been cut.");
+            title = title.substring(0, 32); // used to throw, which also cut short the player's join
         }
-        Preconditions.checkState(title.length() <= 32, (Object) "title cannot be more than 32 characters");
         this.tag = ChatColor.translateAlternateColorCodes('&', title);
         this.scoreBoard = scoreboard2;
         (this.objective = this.getOrCreateObjective(this.tag)).setDisplaySlot(DisplaySlot.SIDEBAR);

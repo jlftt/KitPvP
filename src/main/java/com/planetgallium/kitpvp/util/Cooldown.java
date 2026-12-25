@@ -38,15 +38,20 @@ public class Cooldown {
 	public Cooldown(String formattedCooldown) {
 		String[] units = formattedCooldown.split(":");
 
-		for (int i = 0; i < units.length; i++) {
-			if (units[i].toUpperCase().endsWith("D")) {
-				days = Integer.parseInt(units[i].split("D")[0]);
-			} else if (units[i].toUpperCase().endsWith("H")) {
-				hours = Integer.parseInt(units[i].split("H")[0]);
-			} else if (units[i].toUpperCase().endsWith("M")) {
-				minutes = Integer.parseInt(units[i].split("M")[0]);
-			} else if (units[i].toUpperCase().endsWith("S")) {
-				seconds = Integer.parseInt(units[i].split("S")[0]);
+		for (String unit : units) {
+			// "5m" works like "5M"; anything that is not a number and a unit counts for nothing, instead of
+			// a NumberFormatException that kept the whole kit from loading
+			String trimmed = unit.trim();
+			if (trimmed.length() < 2) continue;
+
+			int amount = Toolkit.parseNonNegativeInt(trimmed.substring(0, trimmed.length() - 1));
+			if (amount < 0) continue;
+
+			switch (Character.toUpperCase(trimmed.charAt(trimmed.length() - 1))) {
+				case 'D': days = amount; break;
+				case 'H': hours = amount; break;
+				case 'M': minutes = amount; break;
+				case 'S': seconds = amount; break;
 			}
 		}
 	}
