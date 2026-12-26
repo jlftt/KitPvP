@@ -3,15 +3,9 @@ package com.planetgallium.kitpvp;
 import com.planetgallium.kitpvp.game.Infobase;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.event.block.Action;
-import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import com.google.common.io.ByteArrayDataOutput;
-import com.google.common.io.ByteStreams;
 import com.planetgallium.kitpvp.api.EventListener;
 import com.planetgallium.kitpvp.command.*;
 import com.planetgallium.kitpvp.game.Arena;
@@ -21,7 +15,7 @@ import com.planetgallium.kitpvp.util.*;
 import java.util.HashMap;
 import java.util.Map;
 
-public class Game extends JavaPlugin implements Listener {
+public class Game extends JavaPlugin {
 	
 	private static Game instance;
 	private static String prefix = "None";
@@ -44,7 +38,6 @@ public class Game extends JavaPlugin implements Listener {
 		arena = new Arena(this, resources);
 
 		PluginManager pm = Bukkit.getPluginManager();
-		pm.registerEvents(this, this);
 		pm.registerEvents(new EventListener(this), this);
 		pm.registerEvents(new ArenaListener(this), this);
 		pm.registerEvents(new JoinListener(this), this);
@@ -91,26 +84,6 @@ public class Game extends JavaPlugin implements Listener {
 		for (Player player : Bukkit.getOnlinePlayers()) {
 			CacheManager.getUUIDCache().put(player.getName(), player.getUniqueId().toString());
 		}
-	}
-
-	@EventHandler
-	public void onInteract(PlayerInteractEvent e) {
-		Player p = e.getPlayer();
-
-		// Either click, as the other arena items: on a Bedrock touch screen a tap is a left click
-		if (e.getAction() == Action.PHYSICAL || !Toolkit.inArena(p) ||
-				!resources.getConfig().getBoolean("Items.Leave.Enabled") ||
-				!Toolkit.matchesConfigItem(Toolkit.getHandItemForInteraction(e), resources.getConfig(), "Items.Leave")) {
-			return;
-		}
-
-		if (resources.getConfig().getBoolean("Items.Leave.BungeeCord.Enabled")) {
-			ByteArrayDataOutput out = ByteStreams.newDataOutput();
-			out.writeUTF("Connect");
-			out.writeUTF(resources.getConfig().fetchString("Items.Leave.BungeeCord.Server"));
-			p.sendPluginMessage(this, "BungeeCord", out.toByteArray());
-		}
-		e.setCancelled(true);
 	}
 
 	@Override

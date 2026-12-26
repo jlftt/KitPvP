@@ -8,6 +8,8 @@ import com.planetgallium.kitpvp.util.CacheManager;
 import com.planetgallium.kitpvp.util.Resource;
 import com.planetgallium.kitpvp.util.Resources;
 import com.planetgallium.kitpvp.util.Toolkit;
+import com.google.common.io.ByteArrayDataOutput;
+import com.google.common.io.ByteStreams;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -17,6 +19,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.*;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -39,6 +42,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class ItemListener implements Listener {
@@ -111,45 +115,93 @@ public class ItemListener implements Listener {
 
 			}
 
-			useArenaItem(e, p, interactedItem);
+			if (useArenaItem(p, interactedItem)) {
+				e.setCancelled(true);
+			}
 		}
 	}
 
-	/** The kit selector and the custom arena items from config.yml: runs their commands. */
-	private void useArenaItem(PlayerInteractEvent e, Player p, ItemStack interactedItem) {
-		if (config.contains("Items.Kits") &&
-				Toolkit.hasMatchingMaterial(interactedItem, config.fetchString("Items.Kits.Material")) &&
-				Toolkit.hasMatchingDisplayName(interactedItem, config.fetchString("Items.Kits.Name"))) {
-
-			Toolkit.runCommands(p, config.getStringList("Items.Kits.Commands"),
-					"none", "none");
-
-			if (config.getBoolean("Items.Kits.Menu")) {
-				arena.getMenus().getKitMenu().open(p);
-			}
-
-			e.setCancelled(true);
-
-		} else if (interactedItem.hasItemMeta() && config.getConfigurationSection("Items") != null) {
-			ConfigurationSection items = config.getConfigurationSection("Items");
-
-			for (String identifier : items.getKeys(false)) {
-				String itemPath = "Items." + identifier;
-
-				if (!config.getBoolean(itemPath + ".Enabled")) {
-					continue;
-				}
-
-				String itemMaterialName = config.fetchString(itemPath + ".Material");
-				if (Toolkit.hasMatchingMaterial(interactedItem, itemMaterialName)) {
-					if (Toolkit.hasMatchingDisplayName(interactedItem, config.fetchString(itemPath + ".Name"))) {
-						Toolkit.runCommands(p, config.getStringList(itemPath + ".Commands"),
-								"none", "none");
-						e.setCancelled(true);
-					}
-				}
+	/**
+	 * With another player under the crosshair, a click is a hit or a click on them, not the one above: at a crowded
+	 * spawn the kit selector hit people instead of opening. Before the protections, which would refuse the hit.
+	 */
+	@EventHandler(priority = EventPriority.LOWEST)
+	public void onArenaItemHit(EntityDamageByEntityEvent e) {
+		if (!abilityDamage && e.getCause() == DamageCause.ENTITY_ATTACK && e.getDamager() instanceof Player) {
+			Player p = (Player) e.getDamager();
+			if (useArenaItemOn(e.getEntity(), p, p.getInventory().getItemInMainHand())) {
+				e.setCancelled(true);
 			}
 		}
+	}
+
+	@EventHandler(priority = EventPriority.LOWEST)
+	public void onArenaItemClick(PlayerInteractEntityEvent e) {
+		if (useArenaItemOn(e.getRightClicked(), e.getPlayer(), Toolkit.getHandItemForInteraction(e))) {
+			e.setCancelled(true);
+		}
+	}
+
+	private boolean useArenaItemOn(Entity clicked, Player p, ItemStack item) {
+		return clicked instanceof Player && !clicked.hasMetadata("NPC") && Toolkit.inArena(p) && useArenaItem(p, item);
+	}
+
+	/** When each player last used an arena item: one click on a player can reach the server as two events. */
+	private final Map<Player, Long> lastArenaItemUse = new WeakHashMap<>();
+
+	private boolean isRepeatedClick(Player p) {
+		long now = System.currentTimeMillis();
+		Long last = lastArenaItemUse.get(p);
+		if (last != null && now - last < 200) {
+			return true;
+		}
+		lastArenaItemUse.put(p, now);
+		return false;
+	}
+
+	/** The kit selector, the leave item and the custom ones from config.yml; false if the item is none of them. */
+	private boolean useArenaItem(Player p, ItemStack item) {
+		if (!item.hasItemMeta()) {
+			return false;
+		}
+
+		if (config.contains("Items.Kits") && Toolkit.matchesConfigItem(item, config, "Items.Kits")) {
+			if (!isRepeatedClick(p)) {
+				Toolkit.runCommands(p, config.getStringList("Items.Kits.Commands"), "none", "none");
+
+				if (config.getBoolean("Items.Kits.Menu")) {
+					arena.getMenus().getKitMenu().open(p);
+				}
+			}
+			return true;
+		}
+
+		ConfigurationSection items = config.getConfigurationSection("Items");
+		if (items == null) {
+			return false;
+		}
+		for (String identifier : items.getKeys(false)) {
+			String itemPath = "Items." + identifier;
+
+			if (config.getBoolean(itemPath + ".Enabled") && Toolkit.matchesConfigItem(item, config, itemPath)) {
+				if (!isRepeatedClick(p)) {
+					Toolkit.runCommands(p, config.getStringList(itemPath + ".Commands"), "none", "none");
+
+					if (identifier.equals("Leave") && config.getBoolean("Items.Leave.BungeeCord.Enabled")) {
+						sendToServer(p, config.fetchString("Items.Leave.BungeeCord.Server"));
+					}
+				}
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void sendToServer(Player p, String server) {
+		ByteArrayDataOutput out = ByteStreams.newDataOutput();
+		out.writeUTF("Connect");
+		out.writeUTF(server);
+		p.sendPluginMessage(plugin, "BungeeCord", out.toByteArray());
 	}
 
 	private boolean isAbility(Player p, ItemStack interactedItem, String kitName, String abilityMaterialName) {
