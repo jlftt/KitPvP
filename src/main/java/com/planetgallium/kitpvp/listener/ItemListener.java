@@ -25,6 +25,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.EntityShootBowEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -74,6 +75,10 @@ public class ItemListener implements Listener {
 		boolean rightClick = e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK;
 		boolean leftClick = e.getAction() == Action.LEFT_CLICK_AIR || e.getAction() == Action.LEFT_CLICK_BLOCK;
 
+		if (leftClick && justDropped(p)) {
+			return;
+		}
+
 		// The arena items and the abilities answer a left click too: on a Bedrock touch screen a tap is a left
 		// click, and a right click needs a long press nobody thinks of. Splash potions excepted, which only a
 		// right click throws.
@@ -119,6 +124,20 @@ public class ItemListener implements Listener {
 				e.setCancelled(true);
 			}
 		}
+	}
+
+	/** When each player last dropped an item: the game swings the arm then, which reads as a left click. */
+	private final Map<Player, Long> lastDrop = new WeakHashMap<>();
+
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onDrop(PlayerDropItemEvent e) {
+		lastDrop.put(e.getPlayer(), System.currentTimeMillis());
+	}
+
+	/** So dropping one of several ability items does not also use the next one. */
+	private boolean justDropped(Player p) {
+		Long last = lastDrop.get(p);
+		return last != null && System.currentTimeMillis() - last < 100;
 	}
 
 	/**
@@ -234,11 +253,18 @@ public class ItemListener implements Listener {
 				}
 			}
 
+			// The target too: on someone in a protected zone it did no damage, but set them on fire and was used up
 			if (isAbility(damager, interactedItem, "Thunderbolt", "BLAZE_ROD")) {
+				if (!utilities.isCombatPermittedAt(damagedPlayer, damager)) {
+					return false;
+				}
 				thunderboltAbility(e, damager, damagedPlayer, interactedItem);
 				return true;
 
 			} else if (isAbility(damager, interactedItem, "Vampire", "GHAST_TEAR")) {
+				if (!utilities.isCombatPermittedAt(damagedPlayer, damager)) {
+					return false;
+				}
 				vampireAbility(e, damager, damagedPlayer, interactedItem);
 				return true;
 			}
@@ -615,8 +641,7 @@ public class ItemListener implements Listener {
 					Player shooter = (Player) egg.getShooter();
 					Location shooterLocation = shooter.getLocation();
 
-					if (!utilities.isCombatActionPermittedInRegion(damagedPlayer)) {
-						shooter.sendMessage(resources.getMessages().fetchString("Messages.Error.PVP"));
+					if (!utilities.isCombatPermittedAt(damagedPlayer, shooter)) {
 						return;
 					}
 

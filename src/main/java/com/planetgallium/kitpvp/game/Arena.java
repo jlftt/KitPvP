@@ -91,7 +91,8 @@ public class Arena {
 			Toolkit.setMaxHealth(p, 20);
 		}
 
-		if (config.getBoolean("Arena.FancyDeath")) {
+		// Also on join: someone who left the fight almost dead came back to the spawn almost dead
+		if (!p.isDead()) {
 			p.setHealth(Toolkit.getMaxHealth(p));
 		}
 		

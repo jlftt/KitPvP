@@ -41,7 +41,9 @@ public class SoupListener implements Listener {
 			new BukkitRunnable() {
 				@Override
 				public void run() {
-					if (killer.isOnline()) {
+					// not to a killer who died or went back to the spawn in the meantime
+					if (killer.isOnline() && !killer.isDead()
+							&& plugin.getArena().getKits().playerHasKit(killer.getName())) {
 						insertSoupRewardToInventory(killer);
 					}
 				}

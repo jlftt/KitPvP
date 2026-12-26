@@ -384,7 +384,8 @@ public class MainCommand implements CommandExecutor {
 
             @Override
             public void run() {
-                if (!p.isOnline()) {
+                // Dead: they come back at the spawn anyway, and being healed there on the death screen broke them
+                if (!p.isOnline() || p.isDead()) {
                     spawnUsers.remove(p.getName());
                     cancel();
                     return;
@@ -514,6 +515,10 @@ public class MainCommand implements CommandExecutor {
     }
 
     private void clearKit(Player p) {
+        if (p.isDead()) {
+            return; // the respawn clears the kit
+        }
+
         CacheManager.getPotionSwitcherUsers().remove(p.getName());
 
         p.getInventory().setArmorContents(null);
@@ -521,6 +526,7 @@ public class MainCommand implements CommandExecutor {
 
         Toolkit.setMaxHealth(p, 20);
         p.setHealth(20.0);
+        p.setFireTicks(0);
 
         for (PotionEffect effect : p.getActivePotionEffects()) {
             p.removePotionEffect(effect.getType());

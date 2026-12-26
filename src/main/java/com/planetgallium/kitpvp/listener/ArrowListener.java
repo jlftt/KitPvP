@@ -65,6 +65,9 @@ public class ArrowListener implements Listener {
 		int count = config.getInt("Combat.ArrowReturn.Count");
 		if (count <= 0) return;
 
+		// died or went back to the spawn while the arrow was flying
+		if (shooter.isDead() || !plugin.getArena().getKits().playerHasKit(shooter.getName())) return;
+
 		// addItem tops up existing arrow stacks first, then empty slots; whatever is left had no room
 		if (!shooter.getInventory().addItem(new ItemStack(Material.ARROW, count)).isEmpty()) {
 			shooter.sendMessage(config.fetchString("Combat.ArrowReturn.NoSpace"));

@@ -95,12 +95,13 @@ public class Utilities {
     }
 
     public boolean isCombatActionPermittedInRegion(Player p) {
-        if (plugin.hasWorldGuard()) {
-            if (WorldGuardAPI.allowsPvp(p)) {
-                return true;
-            }
+        return isCombatPermittedAt(p, p);
+    }
 
-            p.sendMessage(resources.getMessages().fetchString("Messages.Error.PVP"));
+    /** Whether PvP is allowed where the target stands; the player acting is told when it is not. */
+    public boolean isCombatPermittedAt(Player target, Player actor) {
+        if (plugin.hasWorldGuard() && !WorldGuardAPI.allowsPvp(target)) {
+            actor.sendMessage(resources.getMessages().fetchString("Messages.Error.PVP"));
             return false;
         }
         return true;
