@@ -3,6 +3,7 @@ package com.planetgallium.kitpvp.listener;
 import com.planetgallium.kitpvp.util.Toolkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -31,7 +32,8 @@ public class LeaveListener implements Listener {
 		}
 	}
 
-	@EventHandler
+	// Before JoinListener: from an arena to another, the player leaves the first one, then joins the second one
+	@EventHandler(priority = EventPriority.LOWEST)
 	public void onWorldChange(PlayerChangedWorldEvent e) {
 		if (Toolkit.inArena(e.getFrom())) { // if they left from a kitpvp arena
 			Player p = e.getPlayer();

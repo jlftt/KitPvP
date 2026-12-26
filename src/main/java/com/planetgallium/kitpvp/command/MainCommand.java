@@ -1,6 +1,5 @@
 package com.planetgallium.kitpvp.command;
 
-import com.cryptomorin.xseries.XSound;
 import com.planetgallium.kitpvp.Game;
 import com.planetgallium.kitpvp.api.Kit;
 import com.planetgallium.kitpvp.game.Arena;

@@ -22,7 +22,6 @@ public class Infoboard {
 
     public Infoboard(final Scoreboard scoreboard2, String title) {
         this.list = new ArrayList<ScoreboardText>();
-        this.tag = "PlaceHolder";
         this.lastSentCount = -1;
         if (title.length() > 32) {
             Toolkit.printToConsole("&7[&b&lKIT-PVP&7] &cScoreboard title in scoreboard.yml is too long;" +

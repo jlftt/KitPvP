@@ -1,6 +1,7 @@
 package com.planetgallium.kitpvp.game;
 
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
 
 import com.planetgallium.kitpvp.util.*;
 import org.bukkit.Bukkit;
@@ -18,7 +19,6 @@ import com.planetgallium.kitpvp.Game;
 public class Arena {
 
 	private final Game plugin;
-	private final Random random;
 
 	private final Resources resources;
 	private final Resource config;
@@ -38,7 +38,6 @@ public class Arena {
 
 	public Arena(Game plugin, Resources resources) {
 		this.plugin = plugin;
-		this.random = new Random();
 
 		this.resources = resources;
 		this.config = resources.getConfig();
@@ -93,7 +92,6 @@ public class Arena {
 		}
 
 		if (config.getBoolean("Arena.FancyDeath")) {
-//			p.setHealth(20.0);
 			p.setHealth(Toolkit.getMaxHealth(p));
 		}
 		
@@ -211,14 +209,14 @@ public class Arena {
 		scoreboard.update(p);
 	}
 
-	public String generateRandomArenaSpawn(String arenaName) {
+	private String generateRandomArenaSpawn(String arenaName) {
 		// null when the arena is missing or has no spawn left (an empty arena used to throw on nextInt(0))
 		ConfigurationSection section = config.getConfigurationSection("Arenas." + arenaName);
 		if (section == null) return null;
 		List<String> spawnKeys = new ArrayList<>(section.getKeys(false));
 		if (spawnKeys.isEmpty()) return null;
 
-		return spawnKeys.get(random.nextInt(spawnKeys.size()));
+		return spawnKeys.get(ThreadLocalRandom.current().nextInt(spawnKeys.size()));
 	}
 
 

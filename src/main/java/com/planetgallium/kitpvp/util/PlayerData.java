@@ -32,8 +32,6 @@ public class PlayerData {
         return data.get(identifier);
     }
 
-    public long getTimeKitLastUsed(String kitName) { return kitCooldowns.get(kitName); }
-
     public Map<String, Long> getKitCooldowns() { return kitCooldowns; }
 
     public Map<String, Integer> getData() { return data; }

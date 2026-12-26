@@ -18,14 +18,22 @@ public class HitListener implements Listener {
 
 	private final Arena arena;
 	private final Resource config;
-	private final XSound.Record hitSound;
+	private String hitSoundText;
+	private XSound.Record hitSound;
 
 	public HitListener(Game plugin) {
 		this.arena = plugin.getArena();
 		this.config = plugin.getResources().getConfig();
+	}
 
-		String soundString = config.fetchString("Combat.HitSound.Sound") + ", 1, " + config.getInt("Combat.HitSound.Pitch");
-		this.hitSound = XSound.parse(soundString);
+	/** Parsed again only when the config changed: /kp reload applies to it. */
+	private XSound.Record getHitSound() {
+		String text = config.fetchString("Combat.HitSound.Sound") + ", 1, " + config.getInt("Combat.HitSound.Pitch");
+		if (!text.equals(hitSoundText)) {
+			hitSoundText = text;
+			hitSound = XSound.parse(text);
+		}
+		return hitSound;
 	}
 
 	// Only hits that actually landed count towards kill credit (not ones blocked by a no-PvP region, for example)
@@ -46,7 +54,10 @@ public class HitListener implements Listener {
 
 		// The sound is for melee hits, as before; a projectile has its own
 		if (e.getDamager() instanceof Player && config.getBoolean("Combat.HitSound.Enabled")) {
-			hitSound.soundPlayer().forPlayers(damagedPlayer, damager);
+			XSound.Record sound = getHitSound();
+			if (sound != null) {
+				sound.soundPlayer().forPlayers(damagedPlayer, damager);
+			}
 		}
 	}
 

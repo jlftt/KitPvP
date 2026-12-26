@@ -18,10 +18,8 @@ import org.bukkit.event.player.PlayerExpChangeEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
-import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.event.weather.WeatherChangeEvent;
 import com.planetgallium.kitpvp.game.Arena;
-import com.planetgallium.kitpvp.util.Resources;
 import com.planetgallium.kitpvp.util.Toolkit;
 
 public class ArenaListener implements Listener {
@@ -38,8 +36,9 @@ public class ArenaListener implements Listener {
 	public void onBreak(BlockBreakEvent e) {
 		Player p = e.getPlayer();
 		
-		if (Toolkit.inArena(p) && config.getBoolean("Arena.PreventBlockBreaking")) {
-			e.setCancelled(!p.hasPermission("kp.arena.blockbreaking"));
+		if (Toolkit.inArena(p) && config.getBoolean("Arena.PreventBlockBreaking") &&
+				!p.hasPermission("kp.arena.blockbreaking")) {
+			e.setCancelled(true);
 		}
 	}
 	
@@ -47,8 +46,9 @@ public class ArenaListener implements Listener {
 	public void onPlace(BlockPlaceEvent e) {
 		Player p = e.getPlayer();
 		
-		if (Toolkit.inArena(p) && config.getBoolean("Arena.PreventBlockPlacing")) {
-			e.setCancelled(!p.hasPermission("kp.arena.blockplacing"));
+		if (Toolkit.inArena(p) && config.getBoolean("Arena.PreventBlockPlacing") &&
+				!p.hasPermission("kp.arena.blockplacing")) {
+			e.setCancelled(true);
 		}
 		
 	}
@@ -72,8 +72,9 @@ public class ArenaListener implements Listener {
 	public void onDrop(PlayerDropItemEvent e) {
 		Player p = e.getPlayer();
 		
-		if (Toolkit.inArena(p) && config.getBoolean("Arena.PreventItemDropping")) {
-			e.setCancelled(!p.hasPermission("kp.arena.itemdropping"));
+		if (Toolkit.inArena(p) && config.getBoolean("Arena.PreventItemDropping") &&
+				!p.hasPermission("kp.arena.itemdropping")) {
+			e.setCancelled(true);
 		}
 	}
 	

@@ -71,8 +71,9 @@ public class Infobase {
 
         Field uuidField = uuidField("uuid", p.getUniqueId().toString());
         Record playerRecord = statsTable.getRecord(uuidField);
+        boolean registered = playerRecord != null;
 
-        if (playerRecord == null) {
+        if (!registered) {
             Record statsRecord = new Record(
                     uuidField,
                     new Field("username", DataType.STRING, p.getName(), Infobase.USERNAME_MAX_CHARACTERS),
@@ -95,8 +96,11 @@ public class Infobase {
             }
         }
 
-        // put stats into stats cache
-        CacheManager.getStatsCache().put(p.getName(), recordToPlayerData(playerRecord));
+        // Still cached: they came back before the save made when they left was over, and the row just read may be
+        // older. A copy, as that save takes its own object out of the cache once done.
+        PlayerData unsavedData = registered ? CacheManager.getStatsCache().get(p.getName()) : null;
+        CacheManager.getStatsCache().put(p.getName(),
+                unsavedData != null ? unsavedData.copy() : recordToPlayerData(playerRecord));
     }
 
     public String usernameToUUID(String username) {

@@ -118,18 +118,17 @@ public class ItemListener implements Listener {
 	/** The kit selector and the custom arena items from config.yml: runs their commands. */
 	private void useArenaItem(PlayerInteractEvent e, Player p, ItemStack interactedItem) {
 		if (config.contains("Items.Kits") &&
-				Toolkit.hasMatchingMaterial(interactedItem, config.fetchString("Items.Kits.Material"))) {
+				Toolkit.hasMatchingMaterial(interactedItem, config.fetchString("Items.Kits.Material")) &&
+				Toolkit.hasMatchingDisplayName(interactedItem, config.fetchString("Items.Kits.Name"))) {
 
-			if (Toolkit.hasMatchingDisplayName(interactedItem, config.fetchString("Items.Kits.Name"))) {
-				Toolkit.runCommands(p, config.getStringList("Items.Kits.Commands"),
-						"none", "none");
+			Toolkit.runCommands(p, config.getStringList("Items.Kits.Commands"),
+					"none", "none");
 
-				if (config.getBoolean("Items.Kits.Menu")) {
-					arena.getMenus().getKitMenu().open(p);
-				}
-
-				e.setCancelled(true);
+			if (config.getBoolean("Items.Kits.Menu")) {
+				arena.getMenus().getKitMenu().open(p);
 			}
+
+			e.setCancelled(true);
 
 		} else if (interactedItem.hasItemMeta() && config.getConfigurationSection("Items") != null) {
 			ConfigurationSection items = config.getConfigurationSection("Items");
@@ -153,7 +152,7 @@ public class ItemListener implements Listener {
 		}
 	}
 
-	public boolean isAbility(Player p, ItemStack interactedItem, String kitName, String abilityMaterialName) {
+	private boolean isAbility(Player p, ItemStack interactedItem, String kitName, String abilityMaterialName) {
 		return interactedItem.getType() == Toolkit.safeMaterial(abilityMaterialName) &&
 				isBuiltInAbilityItem(p, kitName, interactedItem);
 	}
@@ -166,6 +165,11 @@ public class ItemListener implements Listener {
 
 	@EventHandler
 	public void onInteract(PlayerInteractEntityEvent e) {
+		useHitAbility(e);
+	}
+
+	/** Uses Thunderbolt's or Vampire's item on the clicked player; false if it is not one or cannot be used. */
+	private boolean useHitAbility(PlayerInteractEntityEvent e) {
 		Player damager = e.getPlayer();
 
 		if (Toolkit.inArena(damager) && e.getRightClicked().getType() == EntityType.PLAYER) {
@@ -174,21 +178,34 @@ public class ItemListener implements Listener {
 
 			if (config.getBoolean("Arena.NoKitProtection")) {
 				if (!arena.getKits().playerHasKit(damagedPlayer.getName())) {
-					return;
+					return false;
 				}
 			}
 
 			if (isAbility(damager, interactedItem, "Thunderbolt", "BLAZE_ROD")) {
 				thunderboltAbility(e, damager, damagedPlayer, interactedItem);
+				return true;
 
 			} else if (isAbility(damager, interactedItem, "Vampire", "GHAST_TEAR")) {
-				vampireAbliity(e, damager, damagedPlayer, interactedItem);
+				vampireAbility(e, damager, damagedPlayer, interactedItem);
+				return true;
 			}
 		}
+		return false;
 	}
 
-	/** While a hit runs the ability above: the ability's own damage is a hit too, and must not run it again. */
-	private boolean hitAbility;
+	/** While an ability hurts a player: its damage counts as a hit too, and must not use the held item again. */
+	private boolean abilityDamage;
+
+	private void damageByAbility(Player victim, double amount, Player source) {
+		boolean previous = abilityDamage;
+		abilityDamage = true;
+		try {
+			victim.damage(amount, source); // with a source, so a kill is credited to the ability user
+		} finally {
+			abilityDamage = previous;
+		}
+	}
 
 	/**
 	 * A hit with Thunderbolt's or Vampire's item uses it, as clicking the player does: on a Bedrock touch screen
@@ -196,7 +213,7 @@ public class ItemListener implements Listener {
 	 */
 	@EventHandler(ignoreCancelled = true)
 	public void onAbilityHit(EntityDamageByEntityEvent e) {
-		if (hitAbility || e.getCause() != DamageCause.ENTITY_ATTACK
+		if (abilityDamage || e.getCause() != DamageCause.ENTITY_ATTACK
 				|| !(e.getDamager() instanceof Player) || !(e.getEntity() instanceof Player)) {
 			return;
 		}
@@ -208,12 +225,9 @@ public class ItemListener implements Listener {
 		if (!isAbilityItemOf(held, "Thunderbolt", "BLAZE_ROD") && !isAbilityItemOf(held, "Vampire", "GHAST_TEAR")) {
 			return;
 		}
-		e.setCancelled(true);
-		hitAbility = true;
-		try {
-			onInteract(new PlayerInteractEntityEvent(damager, e.getEntity(), EquipmentSlot.HAND));
-		} finally {
-			hitAbility = false;
+		// Without the ability (no permission, not allowed here) it stays a normal hit
+		if (useHitAbility(new PlayerInteractEntityEvent(damager, e.getEntity(), EquipmentSlot.HAND))) {
+			e.setCancelled(true);
 		}
 	}
 
@@ -293,7 +307,8 @@ public class ItemListener implements Listener {
 
 			e.setCancelled(true);
 
-			useBuiltInAbilityItem(e, p, p, abilityItem, "none");
+			abilityItem.setAmount(abilityItem.getAmount() - 1);
+			Toolkit.setHandItemForInteraction(e, abilityItem);
 		}
 	}
 
@@ -304,13 +319,18 @@ public class ItemListener implements Listener {
 
 		if (Bukkit.getServer().getOnlinePlayers().size() > 1 && nearestData != null) {
 			String nearestPlayerUsername = nearestData[0];
-			Location nearestPlayerLocation = Bukkit.getPlayer(nearestPlayerUsername).getLocation();
+			Location nearestPlayerLocation = Bukkit.getPlayerExact(nearestPlayerUsername).getLocation();
 
 			if (arena.getKits().playerHasKit(nearestPlayerUsername)) {
+				int deathsWhenUsed = p.getStatistic(Statistic.DEATHS);
+
 				new BukkitRunnable() {
 					@Override
 					public void run() {
-						p.teleport(nearestPlayerLocation);
+						// Not if they died or left the arena in the meantime
+						if (p.isOnline() && Toolkit.inArena(p) && p.getStatistic(Statistic.DEATHS) == deathsWhenUsed) {
+							p.teleport(nearestPlayerLocation);
+						}
 					}
 				}.runTaskLater(plugin, 5L);
 
@@ -410,12 +430,16 @@ public class ItemListener implements Listener {
 	private void bomberAbility(PlayerInteractEvent e, Player p, ItemStack abilityItem) {
 		p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 5 * 20, 2));
 
+		// A player who dies and takes a kit again must not go on dropping TNT
+		int deathsWhenUsed = p.getStatistic(Statistic.DEATHS);
+
 		new BukkitRunnable() {
-			public int t = 5;
+			private int t = 5;
 
 			@Override
 			public void run() {
-				if (t != 0 && p.getGameMode() != GameMode.SPECTATOR && arena.getKits().playerHasKit(p.getName())) {
+				if (t != 0 && p.isOnline() && p.getStatistic(Statistic.DEATHS) == deathsWhenUsed &&
+						p.getGameMode() != GameMode.SPECTATOR && arena.getKits().playerHasKit(p.getName())) {
 					TNTPrimed entity = p.getWorld().spawn(p.getLocation(), TNTPrimed.class);
 					entity.setSource(p);
 					entity.setCustomName(p.getName());
@@ -482,15 +506,15 @@ public class ItemListener implements Listener {
 	private void thunderboltAbility(PlayerInteractEntityEvent e, Player damager, Player damagedPlayer,
 									ItemStack abilityItem) {
 		damager.getWorld().strikeLightningEffect(e.getRightClicked().getLocation());
-		damagedPlayer.damage(4.0, damager); // with a source, so a kill is credited to the ability user
+		damageByAbility(damagedPlayer, 4.0, damager);
 		damagedPlayer.setFireTicks(5 * 20);
 
 		useBuiltInAbilityItem(e, damager, damagedPlayer, abilityItem, "Thunderbolt");
 	}
 
-	private void vampireAbliity(PlayerInteractEntityEvent e, Player damager, Player damagedPlayer,
+	private void vampireAbility(PlayerInteractEntityEvent e, Player damager, Player damagedPlayer,
 								ItemStack abilityItem) {
-		damagedPlayer.damage(4.0, damager);
+		damageByAbility(damagedPlayer, 4.0, damager);
 		Toolkit.playSoundToPlayer(damagedPlayer, "ENTITY_GENERIC_DRINK", -1);
 
 		double maxHealth = Toolkit.getMaxHealth(damager);
@@ -502,7 +526,7 @@ public class ItemListener implements Listener {
 		useBuiltInAbilityItem(e, damager, damagedPlayer, abilityItem, "Vampire");
 	}
 
-	@EventHandler
+	@EventHandler(ignoreCancelled = true)
 	public void onProjectileHitsEntity(EntityDamageByEntityEvent e) {
 		if (e.getEntity() instanceof Player && e.getCause() == DamageCause.PROJECTILE) {
 
@@ -523,7 +547,7 @@ public class ItemListener implements Listener {
 		if (snowball.getCustomName() != null && snowball.getCustomName().equals("bullet")) {
 			if (Toolkit.inArena(damagedPlayer) && arena.getKits().playerHasKit(damagedPlayer.getName())) {
 				if (snowball.getShooter() instanceof Player) {
-					damagedPlayer.damage(4.5, (Player) snowball.getShooter());
+					damageByAbility(damagedPlayer, 4.5, (Player) snowball.getShooter());
 				} else {
 					damagedPlayer.damage(4.5);
 				}
@@ -634,7 +658,7 @@ public class ItemListener implements Listener {
 		return PotionType.SLOWNESS;
 	}
 
-	public boolean isSplashPotion(ItemStack item) {
+	private boolean isSplashPotion(ItemStack item) {
 		return item.getType() == Material.SPLASH_POTION;
 	}
 

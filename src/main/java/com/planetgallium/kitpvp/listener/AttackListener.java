@@ -22,7 +22,7 @@ public class AttackListener implements Listener {
 		this.kits = plugin.getArena().getKits();
 	}
 	
-	@EventHandler
+	@EventHandler(ignoreCancelled = true)
 	public void onDamageDealt(EntityDamageByEntityEvent e) {
 		if (e.getEntity() instanceof Player && e.getDamager() instanceof Player) {
 			Player damagedPlayer = (Player) e.getEntity();
@@ -33,9 +33,8 @@ public class AttackListener implements Listener {
 					if (!kits.playerHasKit(damagedPlayer.getName())) {
 						damager.sendMessage(resources.getMessages().fetchString("Messages.Error.Invincible"));
 						e.setCancelled(true);
-					}
-					
-					if (kits.playerHasKit(damagedPlayer.getName()) && !kits.playerHasKit(damager.getName())) {
+
+					} else if (!kits.playerHasKit(damager.getName())) {
 						damager.sendMessage(resources.getMessages().fetchString("Messages.Error.Kit"));
 						e.setCancelled(true);
 					}
@@ -44,7 +43,7 @@ public class AttackListener implements Listener {
 		}
 	}
 	
-	@EventHandler
+	@EventHandler(ignoreCancelled = true)
 	public void onDamage(EntityDamageEvent e) {
 		if (e.getEntity() instanceof Player) {
 			Player damagedPlayer = (Player) e.getEntity();

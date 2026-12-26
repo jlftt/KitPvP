@@ -106,6 +106,9 @@ public class Resources {
 	}
 	
 	public void reload() {
+		// Kits and abilities whose file was deleted by hand
+		kitToResource.values().removeIf(resource -> !resource.getFile().exists());
+		abilityToResource.values().removeIf(resource -> !resource.getFile().exists());
 		load();
 	}
 

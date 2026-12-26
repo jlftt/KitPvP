@@ -34,7 +34,7 @@ public class SoupListener implements Listener {
 		if (victim.getKiller() != null && config.getBoolean("Kill.SoupReward.Enabled")) {
 			Player killer = victim.getKiller();
 
-			if (!killer.hasPermission("kp.soupreturn")) {
+			if (killer.equals(victim) || !killer.hasPermission("kp.soupreturn")) {
 				return;
 			}
 

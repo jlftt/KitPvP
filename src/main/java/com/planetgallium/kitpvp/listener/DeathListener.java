@@ -1,6 +1,5 @@
 package com.planetgallium.kitpvp.listener;
 
-import com.cryptomorin.xseries.XSound;
 import com.cryptomorin.xseries.messages.Titles;
 import com.planetgallium.kitpvp.util.*;
 import org.bukkit.Effect;
@@ -17,7 +16,9 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -46,7 +47,6 @@ public class DeathListener implements Listener {
 
 	@EventHandler
 	public void onDeath(PlayerDeathEvent e) {
-		// investigate possible memory leak when FancyDeath is enabled
 		if (Toolkit.inArena(e.getEntity())) {
 
 			Player victim = e.getEntity();
@@ -184,7 +184,11 @@ public class DeathListener implements Listener {
 			victim.getInventory().clear();
 			victim.getInventory().setArmorContents(null);
 			victim.setItemOnCursor(null);
-			victim.getOpenInventory().getTopInventory().clear();
+			// Their crafting grid; a chest or a menu they have open is not theirs to empty
+			Inventory top = victim.getOpenInventory().getTopInventory();
+			if (top.getType() == InventoryType.CRAFTING) {
+				top.clear();
+			}
 		}
 	}
 
@@ -201,11 +205,6 @@ public class DeathListener implements Listener {
 
 			broadcast(victim.getWorld(), getDeathMessage(victim, killer, "Shot"));
 			creditWithKill(victim, killer);
-
-//		} else if (cause == DamageCause.ENTITY_ATTACK) {
-//
-//			broadcast(victim.getWorld(), config.fetchString("Death.Messages.Player").replace("%victim%", victim.getName()).replace("%killer%", victim.getKiller().getName()));
-//			creditWithKill(victim, victim.getKiller());
 
 		} else if (victim.getKiller() != null) {
 			Player killer = victim.getKiller();

@@ -87,9 +87,7 @@ public class Kits {
         }
     }
 
-    public Kit createKitFromPlayer(Player player, String name) {
-        Player p = player;
-        
+    public Kit createKitFromPlayer(Player p, String name) {
         //          KIT             //
 
         Kit kit = new Kit(name);
@@ -113,7 +111,7 @@ public class Kits {
 
         for (int i = 0; i < 36; i++) {
             ItemStack item = p.getInventory().getItem(i);
-            if (item == null) {
+            if (item == null || arena.getBounties().isCompass(item)) {
                 continue; // skip this item
             }
 
@@ -128,7 +126,7 @@ public class Kits {
         }
         
         ItemStack offhandItem = p.getInventory().getItemInOffHand();
-        if (offhandItem.getType() != Material.AIR) {
+        if (offhandItem.getType() != Material.AIR && !arena.getBounties().isCompass(offhandItem)) {
             kit.setOffhand(offhandItem);
         }
 
@@ -194,9 +192,7 @@ public class Kits {
         return kit;
     }
 
-    public void attemptToGiveKitToPlayer(Player player, Kit kit) {
-        Player p = player;
-
+    public void attemptToGiveKitToPlayer(Player p, Kit kit) {
         if (kit == null) {
             p.sendMessage(messages.fetchString("Messages.Error.Lost"));
             return;
@@ -222,7 +218,7 @@ public class Kits {
             return;
         }
 
-        if (playerHasKit(player.getName())) {
+        if (playerHasKit(p.getName())) {
             p.sendMessage(messages.fetchString("Messages.Error.Selected"));
             Toolkit.playSoundToPlayer(p, "ENTITY_ENDER_DRAGON_HURT", 1);
             return;
@@ -238,7 +234,7 @@ public class Kits {
         p.sendMessage(messages.fetchString("Messages.Commands.Kit").replace("%kit%", kit.getName()));
         Toolkit.playSoundToPlayer(p, "ENTITY_HORSE_ARMOR", 1);
 
-        Bukkit.getPluginManager().callEvent(new PlayerSelectKitEvent(player, kit));
+        Bukkit.getPluginManager().callEvent(new PlayerSelectKitEvent(p, kit));
         setPlayerKit(p.getName(), kit.getName());
         arena.getBounties().start(p);
 

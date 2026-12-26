@@ -16,7 +16,6 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
-import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -259,7 +258,6 @@ public class Toolkit {
 	}
 
 	public static int getPermissionAmount(Player player, String permissionPrefix, int defaultValue) {
-//		String permissionPrefix = "some.permission.here.";
 		if (player.isOp()) {
 			return Integer.MAX_VALUE;
 		}

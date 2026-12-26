@@ -23,7 +23,7 @@ Chat:
   Format: '%level% &e%player% &f%message%'
   Enabled: true
 Bounty:
-  # Everyone with a kit gets a player to kill, and a compass pointing to them in their last hotbar slot
+  # Everyone with a kit gets a player to kill, and a compass pointing to them, that they can move to any slot
   Enabled: true
   # Level experience for killing them, on top of the kill itself
   Experience: 50

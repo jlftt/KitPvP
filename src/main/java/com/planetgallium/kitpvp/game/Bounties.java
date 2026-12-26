@@ -7,17 +7,25 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Allay;
+import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
@@ -28,8 +36,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Every player with a kit has a bounty: another player to kill, whom the compass in their last hotbar slot points
- * to. Killing them gives level experience and a new bounty. A bounty is kept through the hunter's own deaths.
+ * Every player with a kit has a bounty: another player to kill, whom their compass points to. It is given in
+ * the last hotbar slot, and can be moved anywhere in their inventory. Killing them gives level experience and a new bounty. A bounty is kept through the hunter's own deaths.
  */
 public class Bounties implements Listener {
 
@@ -67,12 +75,23 @@ public class Bounties implements Listener {
 			return;
 		}
 
+		PlayerInventory inventory = hunter.getInventory();
+		ItemStack[] contents = inventory.getContents();
+		for (int slot = 0; slot < contents.length; slot++) {
+			if (isCompass(contents[slot])) {
+				inventory.setItem(slot, null); // from the previous kit, wherever they had put it
+			}
+		}
+		inventory.setItem(COMPASS_SLOT, createCompass());
+	}
+
+	private ItemStack createCompass() {
 		ItemStack compass = new ItemStack(Material.COMPASS);
 		ItemMeta meta = compass.getItemMeta();
 		meta.setDisplayName(config.fetchString("Bounty.Compass.None"));
 		meta.getPersistentDataContainer().set(compassKey, PersistentDataType.BYTE, (byte) 1);
 		compass.setItemMeta(meta);
-		hunter.getInventory().setItem(COMPASS_SLOT, compass);
+		return compass;
 	}
 
 	/** Once the kit is given: tells the player who to kill, the same as before if they had not killed them yet. */
@@ -80,8 +99,9 @@ public class Bounties implements Listener {
 		if (!isEnabled()) {
 			return;
 		}
-		if (!isCompass(hunter.getInventory().getItem(COMPASS_SLOT))) {
-			giveCompass(hunter); // the kit replaced it
+		if (!hasCompass(hunter)) { // the kit replaced it
+			int emptySlot = hunter.getInventory().firstEmpty();
+			hunter.getInventory().setItem(emptySlot == -1 ? COMPASS_SLOT : emptySlot, createCompass());
 		}
 
 		if (findTarget(hunter) != null) {
@@ -176,21 +196,51 @@ public class Bounties implements Listener {
 							Math.round(hunter.getLocation().distance(victim.getLocation()))));
 		}
 
-		ItemStack compass = hunter.getInventory().getItem(COMPASS_SLOT);
-		if (isCompass(compass) && !name.equals(compass.getItemMeta().getDisplayName())) {
-			ItemMeta meta = compass.getItemMeta();
-			meta.setDisplayName(name);
-			compass.setItemMeta(meta);
-			hunter.getInventory().setItem(COMPASS_SLOT, compass);
+		PlayerInventory inventory = hunter.getInventory();
+		ItemStack[] contents = inventory.getContents(); // the off hand is one of them
+		for (int slot = 0; slot < contents.length; slot++) {
+			if (rename(contents[slot], name)) {
+				inventory.setItem(slot, contents[slot]);
+			}
+		}
+		ItemStack cursor = hunter.getItemOnCursor(); // being moved to another slot
+		if (rename(cursor, name)) {
+			hunter.setItemOnCursor(cursor);
 		}
 	}
 
-	public boolean isCompass(ItemStack item) {
-		return item != null && item.getType() == Material.COMPASS && item.hasItemMeta() &&
-				item.getItemMeta().getPersistentDataContainer().has(compassKey, PersistentDataType.BYTE);
+	/** Whether the item is a bounty compass that had another name. */
+	private boolean rename(ItemStack item, String name) {
+		if (item == null || item.getType() != Material.COMPASS) {
+			return false;
+		}
+		ItemMeta meta = item.getItemMeta();
+		if (!isCompass(meta) || name.equals(meta.getDisplayName())) {
+			return false;
+		}
+		meta.setDisplayName(name);
+		item.setItemMeta(meta);
+		return true;
 	}
 
-	// The compass stays in its slot
+	private boolean hasCompass(Player hunter) {
+		for (ItemStack item : hunter.getInventory().getContents()) {
+			if (isCompass(item)) {
+				return true;
+			}
+		}
+		return isCompass(hunter.getItemOnCursor());
+	}
+
+	public boolean isCompass(ItemStack item) {
+		return item != null && item.getType() == Material.COMPASS && isCompass(item.getItemMeta());
+	}
+
+	private boolean isCompass(ItemMeta meta) {
+		return meta != null && meta.getPersistentDataContainer().has(compassKey, PersistentDataType.BYTE);
+	}
+
+	// The compass stays in the hunter's inventory, where they can put it in any slot, the off hand included
 
 	@EventHandler
 	public void onDrop(PlayerDropItemEvent e) {
@@ -200,17 +250,78 @@ public class Bounties implements Listener {
 	}
 
 	@EventHandler
-	public void onSwapHands(PlayerSwapHandItemsEvent e) {
-		if (isCompass(e.getMainHandItem()) || isCompass(e.getOffHandItem())) {
+	public void onClick(InventoryClickEvent e) {
+		boolean onCursor = isCompass(e.getCursor());
+		boolean clicked = isCompass(e.getCurrentItem());
+		boolean leaves;
+
+		if (e.getRawSlot() < 0) { // outside of the window
+			leaves = onCursor;
+		} else if (e.getRawSlot() < e.getInventory().getSize()) { // a menu, a chest, the crafting grid
+			leaves = onCursor || isCompass(getSwappedItem(e));
+		} else {
+			boolean dropped = e.getClick() == ClickType.DROP || e.getClick() == ClickType.CONTROL_DROP;
+			boolean sentToContainer = e.isShiftClick() && e.getInventory().getType() != InventoryType.CRAFTING;
+			leaves = clicked && (dropped || sentToContainer);
+		}
+
+		if (leaves || (clicked && isBundle(e.getCursor())) || (onCursor && isBundle(e.getCurrentItem()))) {
+			e.setCancelled(true);
+		}
+	}
+
+	/** The item that a hotbar key or the off hand key puts in the clicked slot, null for other clicks. */
+	private ItemStack getSwappedItem(InventoryClickEvent e) {
+		PlayerInventory inventory = e.getWhoClicked().getInventory();
+		if (e.getClick() == ClickType.SWAP_OFFHAND) {
+			return inventory.getItemInOffHand();
+		}
+		return e.getClick() == ClickType.NUMBER_KEY && e.getHotbarButton() >= 0 ?
+				inventory.getItem(e.getHotbarButton()) : null;
+	}
+
+	private boolean isBundle(ItemStack item) {
+		return item != null && item.getType().name().endsWith("BUNDLE");
+	}
+
+	@EventHandler
+	public void onDrag(InventoryDragEvent e) {
+		if (isCompass(e.getOldCursor()) &&
+				e.getRawSlots().stream().anyMatch(slot -> slot < e.getInventory().getSize())) {
+			e.setCancelled(true);
+		}
+	}
+
+	/**
+	 * The compass only points. It is also WorldEdit's navigation wand, which teleports whoever has the permission
+	 * where they look: WorldEdit leaves the click alone once the item is denied here, before it. Doors and buttons
+	 * still work, but not the blocks that would store the compass.
+	 */
+	@EventHandler(priority = EventPriority.LOWEST)
+	public void onInteract(PlayerInteractEvent e) {
+		if (!isCompass(e.getItem())) {
+			return;
+		}
+		e.setUseItemInHand(Event.Result.DENY);
+		if (e.getClickedBlock() != null) {
+			String block = e.getClickedBlock().getType().name();
+			if (block.endsWith("_SHELF") || block.equals("DECORATED_POT")) {
+				e.setUseInteractedBlock(Event.Result.DENY);
+			}
+		}
+	}
+
+	@EventHandler
+	public void onInteractEntity(PlayerInteractEntityEvent e) {
+		if ((e.getRightClicked() instanceof ItemFrame || e.getRightClicked() instanceof Allay) &&
+				isCompass(e.getPlayer().getInventory().getItem(e.getHand()))) {
 			e.setCancelled(true);
 		}
 	}
 
 	@EventHandler
-	public void onClick(InventoryClickEvent e) {
-		boolean swapsCompass = e.getClick() == ClickType.NUMBER_KEY && e.getHotbarButton() >= 0 &&
-				isCompass(e.getWhoClicked().getInventory().getItem(e.getHotbarButton()));
-		if (swapsCompass || isCompass(e.getCurrentItem()) || isCompass(e.getCursor())) {
+	public void onArmorStand(PlayerArmorStandManipulateEvent e) {
+		if (isCompass(e.getPlayerItem())) {
 			e.setCancelled(true);
 		}
 	}

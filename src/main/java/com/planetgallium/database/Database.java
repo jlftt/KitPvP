@@ -35,10 +35,10 @@ public class Database {
 
     private void setupMySQL(String host, int port, String database, String username, String password) {
         try {
-            MysqlDataSource dataSource = new MysqlConnectionPoolDataSource(); // new MysqlDataSource();
+            MysqlDataSource dataSource = new MysqlConnectionPoolDataSource();
             dataSource.setServerName(host);
             dataSource.setPortNumber(port);
-            dataSource.setCreateDatabaseIfNotExist(true); // idk
+            dataSource.setCreateDatabaseIfNotExist(true);
             dataSource.setDatabaseName(database);
             dataSource.setUser(username);
             dataSource.setPassword(password);
@@ -49,7 +49,7 @@ public class Database {
         } catch (SQLException exception) {
             exception.printStackTrace();
             LOGGER.warning("[Database] Connection to MySQL database failed. Using SQLite instead...");
-            setupSQLite("storage.db");
+            setupSQLite("plugins/KitPvP/storage.db");
         }
     }
 

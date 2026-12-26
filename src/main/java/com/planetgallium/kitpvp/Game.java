@@ -97,27 +97,20 @@ public class Game extends JavaPlugin implements Listener {
 	public void onInteract(PlayerInteractEvent e) {
 		Player p = e.getPlayer();
 
-		if (!resources.getConfig().contains("Items.Leave")) {
+		// Either click, as the other arena items: on a Bedrock touch screen a tap is a left click
+		if (e.getAction() == Action.PHYSICAL || !Toolkit.inArena(p) ||
+				!resources.getConfig().getBoolean("Items.Leave.Enabled") ||
+				!Toolkit.matchesConfigItem(Toolkit.getHandItemForInteraction(e), resources.getConfig(), "Items.Leave")) {
 			return;
 		}
 
-		if (Toolkit.matchesConfigItem(Toolkit.getHandItemForInteraction(e), resources.getConfig(), "Items.Leave")) {
-			if (resources.getConfig().getBoolean("Items.Leave.Enabled")) {
-				// Either click, as the other arena items: on a Bedrock touch screen a tap is a left click
-				if (e.getAction() != Action.PHYSICAL) {
-					if (resources.getConfig().getBoolean("Items.Leave.BungeeCord.Enabled")) {
-						ByteArrayDataOutput out = ByteStreams.newDataOutput();
-						out.writeUTF("Connect");
-
-						String server = resources.getConfig().fetchString("Items.Leave.BungeeCord.Server");
-
-						out.writeUTF(server);
-						p.sendPluginMessage(this, "BungeeCord", out.toByteArray());
-					}
-					e.setCancelled(true);
-				}
-			}
+		if (resources.getConfig().getBoolean("Items.Leave.BungeeCord.Enabled")) {
+			ByteArrayDataOutput out = ByteStreams.newDataOutput();
+			out.writeUTF("Connect");
+			out.writeUTF(resources.getConfig().fetchString("Items.Leave.BungeeCord.Server"));
+			p.sendPluginMessage(this, "BungeeCord", out.toByteArray());
 		}
+		e.setCancelled(true);
 	}
 
 	@Override

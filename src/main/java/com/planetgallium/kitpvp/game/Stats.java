@@ -1,6 +1,5 @@
 package com.planetgallium.kitpvp.game;
 
-import com.cryptomorin.xseries.XSound;
 import com.planetgallium.database.TopEntry;
 import com.planetgallium.kitpvp.Game;
 import com.planetgallium.kitpvp.api.PlayerLevelUpEvent;
