@@ -60,13 +60,12 @@ public class Game extends JavaPlugin implements Listener {
 		pm.registerEvents(new AliasCommand(this), this);
 		pm.registerEvents(new AbilityListener(this), this);
 		pm.registerEvents(new TrackerListener(this), this);
+		pm.registerEvents(getArena().getBounties(), this);
 		pm.registerEvents(new MenuListener(this), this);
 		pm.registerEvents(getArena().getKillStreaks(), this);
 		
 		getServer().getMessenger().registerOutgoingPluginChannel(this, "BungeeCord");
-	    MainCommand mainCommand = new MainCommand(this);
-	    getCommand("kitpvp").setExecutor(mainCommand);
-	    getCommand("bounty").setExecutor(mainCommand::onBountyCommand);
+	    getCommand("kitpvp").setExecutor(new MainCommand(this));
 		
 		new Metrics(this);
 		
@@ -133,9 +132,6 @@ public class Game extends JavaPlugin implements Listener {
 			}
 			for (Map.Entry<String, PlayerData> entry : statsToSave.entrySet()) {
 				database.setStatsData(entry.getKey(), entry.getValue());
-			}
-			if (arena != null) {
-				arena.getBounties().saveAll();
 			}
 		}
 	}

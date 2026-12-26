@@ -1,172 +1,236 @@
 package com.planetgallium.kitpvp.game;
 
-import com.planetgallium.database.TopEntry;
 import com.planetgallium.kitpvp.Game;
 import com.planetgallium.kitpvp.util.Resource;
-import com.planetgallium.kitpvp.util.Resources;
+import com.planetgallium.kitpvp.util.Toolkit;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Bounties are worth level experience. One grows by itself on a player with a long enough killstreak, anyone can
- * add to it with their own experience, and whoever kills the player takes it all. A bounty stays until it is
- * claimed, through deaths without a killer, disconnections and restarts.
+ * Every player with a kit has a bounty: another player to kill, whom the compass in their last hotbar slot points
+ * to. Killing them gives level experience and a new bounty. A bounty is kept through the hunter's own deaths.
  */
-public class Bounties {
+public class Bounties implements Listener {
 
-	private final Game plugin;
-	private final Infobase database;
+	private static final int COMPASS_SLOT = 8;
+
+	private final Arena arena;
 	private final Resource config;
-	private final Resource levels;
 	private final Resource messages;
+	private final NamespacedKey compassKey;
 
-	// uuid -> name and amount; also read by placeholders, off the server thread
-	private final Map<String, TopEntry> bounties = new ConcurrentHashMap<>();
-	private final Object saveLock = new Object();
+	// hunter's name -> their target; also read by placeholders, off the server thread
+	private final Map<String, Target> targets = new ConcurrentHashMap<>();
 
-	public Bounties(Game plugin) {
-		this.plugin = plugin;
-		this.database = plugin.getDatabase();
-		Resources resources = plugin.getResources();
-		this.config = resources.getConfig();
-		this.levels = resources.getLevels();
-		this.messages = resources.getMessages();
-		bounties.putAll(database.getBounties());
+	public Bounties(Game plugin, Arena arena) {
+		this.arena = arena;
+		this.config = plugin.getResources().getConfig();
+		this.messages = plugin.getResources().getMessages();
+		this.compassKey = new NamespacedKey(plugin, "bounty_compass");
+		Bukkit.getScheduler().runTaskTimer(plugin, this::updateAll, 20L, 20L);
 	}
 
-	// A bounty is paid in experience: without levels there is nothing to pay it with
 	public boolean isEnabled() {
-		return config.getBoolean("Bounty.Enabled") && levels.getBoolean("Levels.Levels.Enabled");
+		return config.getBoolean("Bounty.Enabled");
 	}
 
-	public int getBounty(String username) {
-		String uuid = database.usernameToUUID(username);
-		TopEntry bounty = uuid == null ? null : bounties.get(uuid);
-		return bounty == null ? 0 : bounty.getValue();
+	/** The name of the player to kill, null for none. */
+	public String getTargetName(String hunterName) {
+		Target target = targets.get(hunterName);
+		return target == null ? null : target.name;
 	}
 
-	/** The highest bounties first. */
-	public List<TopEntry> getRankings() {
-		List<TopEntry> rankings = new ArrayList<>(bounties.values());
-		Collections.sort(rankings);
-		return rankings;
-	}
-
-	public TopEntry getTopN(int n) { // n = 1 is the highest bounty
-		List<TopEntry> rankings = getRankings();
-		return n >= 1 && n <= rankings.size() ? rankings.get(n - 1) : new TopEntry("N / A", 0);
-	}
-
-	/** Raises the bounty of a player who just got a kill, once their killstreak is long enough. */
-	public void growWithStreak(Player p, int streak) {
-		int startStreak = Math.max(1, config.getInt("Bounty.Killstreak.Start"));
-		if (!isEnabled() || streak < startStreak) {
+	/** Takes the last hotbar slot, before the kit is given: a kit item meant for it goes to another slot. */
+	public void giveCompass(Player hunter) {
+		if (!isEnabled()) {
 			return;
 		}
 
-		boolean starting = streak == startStreak;
-		int before = getBounty(p.getName());
-		int room = config.getInt("Bounty.Killstreak.Maximum") - before;
-		int added = Math.min(room, config.getInt(starting ? "Bounty.Killstreak.Experience" :
-				"Bounty.Killstreak.Experience-Per-Kill"));
-		if (added > 0) {
-			setBounty(p, before + added);
-		}
-
-		int announceEvery = config.getInt("Bounty.Killstreak.Announce-Every-Kills");
-		if (starting || (announceEvery > 0 && (streak - startStreak) % announceEvery == 0)) {
-			broadcast(messages.fetchString("Messages.Bounty.Killstreak")
-					.replace("%player%", p.getName())
-					.replace("%streak%", String.valueOf(streak))
-					.replace("%bounty%", String.valueOf(before + Math.max(0, added))));
-		}
+		ItemStack compass = new ItemStack(Material.COMPASS);
+		ItemMeta meta = compass.getItemMeta();
+		meta.setDisplayName(config.fetchString("Bounty.Compass.None"));
+		meta.getPersistentDataContainer().set(compassKey, PersistentDataType.BYTE, (byte) 1);
+		compass.setItemMeta(meta);
+		hunter.getInventory().setItem(COMPASS_SLOT, compass);
 	}
 
-	/** Pays the victim's bounty to their killer. */
-	public void claim(Player killer, Player victim) {
-		int amount = getBounty(victim.getName());
-		if (!isEnabled() || amount <= 0) {
+	/** Once the kit is given: tells the player who to kill, the same as before if they had not killed them yet. */
+	public void start(Player hunter) {
+		if (!isEnabled()) {
 			return;
 		}
-
-		setBounty(victim, 0);
-		broadcast(messages.fetchString("Messages.Bounty.Claimed")
-				.replace("%killer%", killer.getName())
-				.replace("%victim%", victim.getName())
-				.replace("%bounty%", String.valueOf(amount)));
-		plugin.getArena().getStats().addExactExperience(killer, amount);
-	}
-
-	/** Adds to a player's bounty with the experience of another one, who was checked to have enough. */
-	public void place(Player payer, Player target, int amount) {
-		plugin.getArena().getStats().removeExperience(payer.getName(), amount);
-		int total = getBounty(target.getName()) + amount;
-		setBounty(target, total);
-		broadcast(messages.fetchString("Messages.Bounty.Placed")
-				.replace("%player%", payer.getName())
-				.replace("%target%", target.getName())
-				.replace("%amount%", String.valueOf(amount))
-				.replace("%bounty%", String.valueOf(total)));
-	}
-
-	/** Called on join: a bounty follows its player through a name change. */
-	public void updateUsername(Player p) {
-		TopEntry bounty = bounties.get(p.getUniqueId().toString());
-		if (bounty != null && !bounty.getIdentifier().equals(p.getName())) {
-			setBounty(p, bounty.getValue());
+		if (!isCompass(hunter.getInventory().getItem(COMPASS_SLOT))) {
+			giveCompass(hunter); // the kit replaced it
 		}
-	}
 
-	private void setBounty(Player p, int amount) {
-		setBounty(p.getUniqueId().toString(), p.getName(), amount);
-	}
-
-	public void setBounty(String uuid, String username, int amount) {
-		if (amount > 0) {
-			bounties.put(uuid, new TopEntry(username, amount));
+		if (findTarget(hunter) != null) {
+			announce(hunter);
 		} else {
-			bounties.remove(uuid);
+			assign(hunter, null);
 		}
-		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> save(uuid));
+		updateCompass(hunter);
 	}
 
-	// Writes the bounty as it is at that moment, one save at a time: two saves in the wrong order end the same
-	private void save(String uuid) {
-		synchronized (saveLock) {
-			TopEntry bounty = bounties.get(uuid);
-			if (bounty == null) {
-				database.deleteBounty(uuid);
-			} else {
-				database.setBounty(uuid, bounty.getIdentifier(), bounty.getValue());
+	/** Whether this victim was the bounty of their killer, who then gets a new one. */
+	public boolean complete(Player hunter, Player victim) {
+		if (!isEnabled() || !victim.getName().equals(getTargetName(hunter.getName()))) {
+			return false;
+		}
+		Toolkit.playSoundToPlayer(hunter, "ENTITY_EXPERIENCE_ORB_PICKUP", 1);
+		assign(hunter, victim);
+		updateCompass(hunter);
+		return true;
+	}
+
+	private void updateAll() {
+		if (!isEnabled()) {
+			return;
+		}
+		for (Player hunter : Bukkit.getOnlinePlayers()) {
+			if (!Toolkit.inArena(hunter) || !arena.getKits().playerHasKit(hunter.getName())) {
+				continue;
 			}
+			if (findTarget(hunter) == null) {
+				assign(hunter, null);
+			}
+			updateCompass(hunter);
 		}
 	}
 
-	/** On shutdown, in case a save was still waiting for its turn. */
-	public void saveAll() {
-		synchronized (saveLock) {
-			for (String uuid : database.getBounties().keySet()) {
-				if (!bounties.containsKey(uuid)) {
-					database.deleteBounty(uuid);
-				}
+	/** The current target, null when there is none or when they left, or stayed too long without a kit. */
+	private Player findTarget(Player hunter) {
+		Target target = targets.get(hunter.getName());
+		Player victim = target == null ? null : Bukkit.getPlayerExact(target.name);
+		if (victim == null || !isHuntable(hunter, victim)) {
+			return null;
+		}
+
+		long now = System.currentTimeMillis();
+		if (arena.getKits().playerHasKit(victim.getName())) {
+			target.lastFighting = now;
+		}
+		return now - target.lastFighting <= config.getInt("Bounty.Seconds-Without-Kit") * 1000L ? victim : null;
+	}
+
+	private boolean isHuntable(Player hunter, Player victim) {
+		return !victim.equals(hunter) && victim.getWorld().equals(hunter.getWorld()) && hunter.canSee(victim) &&
+				victim.getGameMode() != GameMode.SPECTATOR && victim.getGameMode() != GameMode.CREATIVE;
+	}
+
+	/** A random player who has a kit; none for now if there is nobody, updateAll goes on looking. */
+	private void assign(Player hunter, Player justKilled) {
+		List<Player> candidates = new ArrayList<>();
+		for (Player other : hunter.getWorld().getPlayers()) {
+			if (!other.equals(justKilled) && isHuntable(hunter, other) &&
+					arena.getKits().playerHasKit(other.getName())) {
+				candidates.add(other);
 			}
-			for (Map.Entry<String, TopEntry> bounty : bounties.entrySet()) {
-				database.setBounty(bounty.getKey(), bounty.getValue().getIdentifier(), bounty.getValue().getValue());
-			}
+		}
+
+		if (candidates.isEmpty()) {
+			targets.remove(hunter.getName());
+			return;
+		}
+		Player victim = candidates.get(ThreadLocalRandom.current().nextInt(candidates.size()));
+		targets.put(hunter.getName(), new Target(victim.getName()));
+		announce(hunter);
+	}
+
+	private void announce(Player hunter) {
+		String message = messages.fetchString("Messages.Bounty.New");
+		if (!message.isEmpty()) {
+			hunter.sendMessage(message.replace("%player%", getTargetName(hunter.getName())));
 		}
 	}
 
-	private void broadcast(String message) {
-		if (message.isEmpty()) return;
+	private void updateCompass(Player hunter) {
+		String targetName = getTargetName(hunter.getName());
+		Player victim = targetName == null ? null : Bukkit.getPlayerExact(targetName);
+		String name = config.fetchString("Bounty.Compass.None");
+		if (victim != null) {
+			hunter.setCompassTarget(victim.getLocation());
+			name = config.fetchString("Bounty.Compass.Name")
+					.replace("%player%", victim.getName())
+					.replace("%distance%", String.valueOf(
+							Math.round(hunter.getLocation().distance(victim.getLocation()))));
+		}
 
-		for (Player online : Bukkit.getOnlinePlayers()) {
-			online.sendMessage(message);
+		ItemStack compass = hunter.getInventory().getItem(COMPASS_SLOT);
+		if (isCompass(compass) && !name.equals(compass.getItemMeta().getDisplayName())) {
+			ItemMeta meta = compass.getItemMeta();
+			meta.setDisplayName(name);
+			compass.setItemMeta(meta);
+			hunter.getInventory().setItem(COMPASS_SLOT, compass);
+		}
+	}
+
+	public boolean isCompass(ItemStack item) {
+		return item != null && item.getType() == Material.COMPASS && item.hasItemMeta() &&
+				item.getItemMeta().getPersistentDataContainer().has(compassKey, PersistentDataType.BYTE);
+	}
+
+	// The compass stays in its slot
+
+	@EventHandler
+	public void onDrop(PlayerDropItemEvent e) {
+		if (isCompass(e.getItemDrop().getItemStack())) {
+			e.setCancelled(true);
+		}
+	}
+
+	@EventHandler
+	public void onSwapHands(PlayerSwapHandItemsEvent e) {
+		if (isCompass(e.getMainHandItem()) || isCompass(e.getOffHandItem())) {
+			e.setCancelled(true);
+		}
+	}
+
+	@EventHandler
+	public void onClick(InventoryClickEvent e) {
+		boolean swapsCompass = e.getClick() == ClickType.NUMBER_KEY && e.getHotbarButton() >= 0 &&
+				isCompass(e.getWhoClicked().getInventory().getItem(e.getHotbarButton()));
+		if (swapsCompass || isCompass(e.getCurrentItem()) || isCompass(e.getCursor())) {
+			e.setCancelled(true);
+		}
+	}
+
+	@EventHandler(priority = EventPriority.HIGH)
+	public void onDeath(PlayerDeathEvent e) {
+		e.getDrops().removeIf(this::isCompass);
+	}
+
+	@EventHandler
+	public void onQuit(PlayerQuitEvent e) {
+		targets.remove(e.getPlayer().getName());
+	}
+
+	private static class Target {
+		private final String name;
+		private long lastFighting = System.currentTimeMillis();
+
+		private Target(String name) {
+			this.name = name;
 		}
 	}
 

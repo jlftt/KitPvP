@@ -18,7 +18,6 @@ public class Table {
     private final static String UPDATE_RECORD_QUERY = "UPDATE {table_name} SET {columns_with_values} " +
             "WHERE `{primary_key}`=?;";
     private final static String SEARCH_RECORD_QUERY = "SELECT * FROM {table_name} WHERE {column_to_search_name}=?;";
-    private final static String ALL_RECORDS_QUERY = "SELECT * FROM {table_name};";
     private final static String GET_RECORD_QUERY = "SELECT * FROM {table_name} WHERE `{primary_field_name}`=?;";
     private final static String DELETE_RECORD_QUERY = "DELETE FROM {table_name} WHERE `{primary_field_name}`=?;";
     private final static String TOP_N_RECORD_QUERY = "SELECT {return_column_name}, {sort_column_name} FROM " +
@@ -176,25 +175,6 @@ public class Table {
             exception.printStackTrace();
         }
         return matchingRecords;
-    }
-
-    public List<Record> getAllRecords() {
-        List<Record> records = new ArrayList<>();
-        try (Connection connection = dataSource.getConnection() ;
-             PreparedStatement statement = connection.prepareStatement(
-                     Table.ALL_RECORDS_QUERY.replace("{table_name}", this.getName()))) {
-            ResultSet resultSet = statement.executeQuery();
-            while (resultSet.next()) {
-                Record record = new Record();
-                for (Field field : masterRecord.getFields()) {
-                    record.addOrUpdateData(field.getName(), field.getDataType(), setObjectType(field, resultSet));
-                }
-                records.add(record);
-            }
-        } catch (SQLException exception) {
-            exception.printStackTrace();
-        }
-        return records;
     }
 
     public Record getRecord(Field keyToRecord) {

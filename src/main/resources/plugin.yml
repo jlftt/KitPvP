@@ -11,9 +11,6 @@ commands:
    kitpvp:
      description: Main command.
      aliases: [kp, kit-pvp]
-   bounty:
-     description: View bounties, or place one with your experience.
-     usage: /bounty [player] [amount]
    ckit:
      description: Select a kit.
    cspawn:
@@ -35,8 +32,6 @@ permissions:
    kp.command.spawn:
      default: true
    kp.command.clear:
-     default: true
-   kp.command.bounty:
      default: true
    kp.soupreturn:
      default: true

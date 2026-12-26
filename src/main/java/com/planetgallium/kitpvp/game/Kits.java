@@ -233,12 +233,14 @@ public class Kits {
             p.getInventory().setArmorContents(null);
         }
 
+        arena.getBounties().giveCompass(p);
         kit.apply(p);
         p.sendMessage(messages.fetchString("Messages.Commands.Kit").replace("%kit%", kit.getName()));
         Toolkit.playSoundToPlayer(p, "ENTITY_HORSE_ARMOR", 1);
 
         Bukkit.getPluginManager().callEvent(new PlayerSelectKitEvent(player, kit));
         setPlayerKit(p.getName(), kit.getName());
+        arena.getBounties().start(p);
 
         Cooldown kitCooldown = kit.getCooldown();
         if (kitCooldown != null && kitCooldown.toSeconds() > 0 && !p.hasPermission("kp.cooldownbypass")) {

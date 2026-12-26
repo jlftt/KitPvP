@@ -28,7 +28,6 @@ public class JoinListener implements Listener {
 		Player p = e.getPlayer();
 
 		arena.getStats().createPlayer(p);
-		arena.getBounties().updateUsername(p);
 
 		enterArena(p);
 	}

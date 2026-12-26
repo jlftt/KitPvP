@@ -40,7 +40,8 @@ public class TrackerListener implements Listener {
 		Player p = e.getPlayer();
 		ItemStack itemHeld = p.getInventory().getItem(e.getNewSlot());
 
-		if (itemHeld != null && Toolkit.hasMatchingMaterial(itemHeld, "COMPASS")) {
+		if (itemHeld != null && Toolkit.hasMatchingMaterial(itemHeld, "COMPASS") &&
+				!arena.getBounties().isCompass(itemHeld)) {
 			// one tracking task per player, instead of a new one every time the compass is selected
 			BukkitTask previousTask = trackerTasks.remove(p.getUniqueId());
 			if (previousTask != null) {

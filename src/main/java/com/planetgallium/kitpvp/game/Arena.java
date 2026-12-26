@@ -52,7 +52,7 @@ public class Arena {
 		this.kits = new Kits(plugin, this);
 		this.abilities = new Abilities(plugin);
 		this.killstreaks = new KillStreaks(resources);
-		this.bounties = new Bounties(plugin);
+		this.bounties = new Bounties(plugin, this);
 		this.cooldowns = new Cooldowns(plugin, this);
 		this.menus = new Menus(resources);
 	}

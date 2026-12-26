@@ -43,7 +43,8 @@ public class Utilities {
         }
 
         if (s.contains("%bounty%")) {
-            s = s.replace("%bounty%", String.valueOf(arena.getBounties().getBounty(username)));
+            String target = arena.getBounties().getTargetName(username);
+            s = s.replace("%bounty%", target == null ? "None" : target);
         }
 
         if (s.contains("%player%")) {

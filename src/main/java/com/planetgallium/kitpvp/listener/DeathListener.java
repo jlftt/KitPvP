@@ -301,15 +301,15 @@ public class DeathListener implements Listener {
 			int streakExperience = arena.getStats().addExperience(killer,
 					arena.getKillStreaks().getExperienceReward(streak));
 			sendExperienceMessage(killer, "Messages.Experience.Killstreak", streakExperience, victim, streak);
-
-			arena.getBounties().growWithStreak(killer, streak);
 		} else if (arena.getStats().isLevelsEnabled()) {
 			killer.sendMessage(resources.getMessages().fetchString("Messages.Experience.Repeated")
 					.replace("%victim%", victim.getName()));
 		}
 
-		// Always paid: a bounty only grows with kills that count, or with experience someone gave up
-		arena.getBounties().claim(killer, victim);
+		if (arena.getBounties().complete(killer, victim) && !repeated) {
+			int bountyExperience = arena.getStats().addExperience(killer, config.getInt("Bounty.Experience"));
+			sendExperienceMessage(killer, "Messages.Experience.Bounty", bountyExperience, victim, streak);
+		}
 	}
 
 	private void sendExperienceMessage(Player killer, String path, int experience, Player victim, int streak) {

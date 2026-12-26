@@ -8,7 +8,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -19,7 +18,6 @@ public class Infobase {
 
     private final Database database;
     private final Table statsTable;
-    private final Table bountiesTable;
 
     private final static int UUID_MAX_CHARACTERS = 36;
     private final static int USERNAME_MAX_CHARACTERS = 16;
@@ -37,12 +35,6 @@ public class Infobase {
                 new Field("deaths", DataType.INTEGER),
                 new Field("experience", DataType.INTEGER),
                 new Field("level", DataType.INTEGER)));
-
-        // Bounties (only the players who have one)
-        this.bountiesTable = database.createTable("bounties", new Record(
-                new Field("uuid", DataType.FIXED_STRING, Infobase.UUID_MAX_CHARACTERS),
-                new Field("username", DataType.STRING, Infobase.USERNAME_MAX_CHARACTERS),
-                new Field("amount", DataType.INTEGER)));
 
         // Kit Cooldowns (hidden files are already left out of the list)
         for (String kitName : resources.getPluginDirectoryFiles("kits", false)) {
@@ -153,25 +145,6 @@ public class Infobase {
                     new Field("username", DataType.FIXED_STRING, Infobase.USERNAME_MAX_CHARACTERS), n);
         }
         return new ArrayList<>();
-    }
-
-    /** Every bounty, by the uuid of the player it is on. */
-    public Map<String, TopEntry> getBounties() {
-        Map<String, TopEntry> bounties = new HashMap<>();
-        for (Record record : bountiesTable.getAllRecords()) {
-            bounties.put((String) record.getFieldValue("uuid"),
-                    new TopEntry((String) record.getFieldValue("username"), (int) record.getFieldValue("amount")));
-        }
-        return bounties;
-    }
-
-    public void setBounty(String uuid, String username, int amount) {
-        bountiesTable.updateOrInsertRecord(new Record(uuidField("uuid", uuid), usernameField(username),
-                new Field("amount", DataType.INTEGER, amount)));
-    }
-
-    public void deleteBounty(String uuid) {
-        bountiesTable.deleteRecord(uuidField("uuid", uuid));
     }
 
     public void addKitCooldownTable(String kitName) {

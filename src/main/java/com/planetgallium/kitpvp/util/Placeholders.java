@@ -63,8 +63,7 @@ public class Placeholders extends PlaceholderExpansion {
 			topValue = 1; // use the top player
 		}
 
-		TopEntry entry = topType.equals("bounty") ? arena.getBounties().getTopN(topValue) :
-				arena.getLeaderboards().getTopN(topType, topValue);
+		TopEntry entry = arena.getLeaderboards().getTopN(topType, topValue);
 		boolean isUsernamePlaceholder = topIdentifier.equals("player");
 
 		return isUsernamePlaceholder ? entry.getIdentifier() : String.valueOf(entry.getValue());

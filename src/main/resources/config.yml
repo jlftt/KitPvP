@@ -23,16 +23,15 @@ Chat:
   Format: '%level% &e%player% &f%message%'
   Enabled: true
 Bounty:
+  # Everyone with a kit gets a player to kill, and a compass pointing to them in their last hotbar slot
   Enabled: true
-  # The least experience a player can add to a bounty with /bounty <player> <amount>
-  Minimum-Placed: 10
-  # A bounty grows by itself on players with a long killstreak
-  Killstreak:
-    Start: 5
-    Experience: 50
-    Experience-Per-Kill: 10
-    Maximum: 500
-    Announce-Every-Kills: 5
+  # Level experience for killing them, on top of the kill itself
+  Experience: 50
+  # A target who stays this long without a kit is replaced
+  Seconds-Without-Kit: 30
+  Compass:
+    Name: '&bBounty: %player% &7(%distance%m)'
+    None: '&7No bounty right now'
 
 Combat:
   KillCreditSeconds: 15
