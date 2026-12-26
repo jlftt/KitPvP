@@ -75,14 +75,21 @@ public class Bounties implements Listener {
 			return;
 		}
 
+		removeCompass(hunter); // from the previous kit, wherever they had put it
+		hunter.getInventory().setItem(COMPASS_SLOT, createCompass());
+	}
+
+	private void removeCompass(Player hunter) {
 		PlayerInventory inventory = hunter.getInventory();
 		ItemStack[] contents = inventory.getContents();
 		for (int slot = 0; slot < contents.length; slot++) {
 			if (isCompass(contents[slot])) {
-				inventory.setItem(slot, null); // from the previous kit, wherever they had put it
+				inventory.setItem(slot, null);
 			}
 		}
-		inventory.setItem(COMPASS_SLOT, createCompass());
+		if (isCompass(hunter.getItemOnCursor())) {
+			hunter.setItemOnCursor(null);
+		}
 	}
 
 	private ItemStack createCompass() {
@@ -129,6 +136,9 @@ public class Bounties implements Listener {
 		}
 		for (Player hunter : Bukkit.getOnlinePlayers()) {
 			if (!Toolkit.inArena(hunter) || !arena.getKits().playerHasKit(hunter.getName())) {
+				// Staff keep their inventory when they reconnect, but not their kit: the compass would go on
+				// naming the target it had, even long after that player left
+				removeCompass(hunter);
 				continue;
 			}
 			if (findTarget(hunter) == null) {

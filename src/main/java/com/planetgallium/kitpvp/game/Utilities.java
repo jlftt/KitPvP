@@ -5,6 +5,7 @@ import com.planetgallium.kitpvp.api.Kit;
 import com.planetgallium.kitpvp.util.Resources;
 import com.planetgallium.kitpvp.util.WorldGuardAPI;
 import me.clip.placeholderapi.PlaceholderAPI;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 public class Utilities {
@@ -44,7 +45,7 @@ public class Utilities {
 
         if (s.contains("%bounty%")) {
             String target = arena.getBounties().getTargetName(username);
-            s = s.replace("%bounty%", target == null ? "None" : target);
+            s = s.replace("%bounty%", target == null || Bukkit.getPlayerExact(target) == null ? "None" : target);
         }
 
         if (s.contains("%player%")) {
