@@ -28,24 +28,25 @@ public class KillStreaks implements Listener {
 		this.kills = Collections.synchronizedMap(new HashMap<>());
 	}
 	
+	/** Ends the streak of whoever dies in the arena; the killer's one grows in addKill. */
 	@EventHandler
-	public void onKill(PlayerDeathEvent e) {
+	public void onDeath(PlayerDeathEvent e) {
 		if (Toolkit.inArena(e.getEntity())) {
-			Player damager = e.getEntity().getKiller();
-			Player damagedPlayer = e.getEntity();
-
-			if (damager != null && !damager.getName().equals(damagedPlayer.getName())) {
-				kills.put(damager.getName(), getStreak(damager.getName()) + 1);
-				runStreakCase("KillStreaks", damager);
-				runStreakCase("EndStreaks", damagedPlayer);
-				kills.put(damagedPlayer.getName(), 0);
-				
-			} else {
-				kills.put(damagedPlayer.getName(), 0);
-				runStreakCase("EndStreaks", damagedPlayer);
-			}
-			
+			resetStreak(e.getEntity());
 		}
+	}
+
+	/** Counts one more kill for a player, announces it if it is a step of killstreaks.yml, and returns the streak. */
+	public int addKill(Player killer) {
+		int streak = getStreak(killer.getName()) + 1;
+		kills.put(killer.getName(), streak);
+		runStreakCase("KillStreaks", killer);
+		return streak;
+	}
+
+	/** The level experience killstreaks.yml gives for reaching this streak, 0 for none. */
+	public int getExperienceReward(int streak) {
+		return killConfig.getInt("KillStreaks." + streak + ".Experience");
 	}
 	
 	@EventHandler
@@ -120,7 +121,7 @@ public class KillStreaks implements Listener {
 	}
 	
 	public void resetStreak(Player p) {
-		if (kills.containsKey(p.getName())) {
+		if (getStreak(p.getName()) > 0) {
 			runStreakCase("EndStreaks", p);
 			kills.put(p.getName(), 0);
 		}

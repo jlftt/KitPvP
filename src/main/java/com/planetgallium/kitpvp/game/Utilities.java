@@ -42,6 +42,10 @@ public class Utilities {
             s = s.replace("%streak%", String.valueOf(arena.getKillStreaks().getStreak(username)));
         }
 
+        if (s.contains("%bounty%")) {
+            s = s.replace("%bounty%", String.valueOf(arena.getBounties().getBounty(username)));
+        }
+
         if (s.contains("%player%")) {
             s = s.replace("%player%", username);
         }

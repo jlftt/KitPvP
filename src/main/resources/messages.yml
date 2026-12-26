@@ -21,6 +21,7 @@ Messages:
   Other:
     Needed: '%prefix% &cYou must be Level %level% to use that kit.'
     Level: '%prefix% &7Congratulations! You are now &bLevel %level%&7.'
+    LevelAnnounce: '%prefix% &b%player% &7reached &bLevel %level%&7.'
     Sign: '%prefix% &7You have successfully created a sign.'
     Players: '%prefix% &cThere are no other players with a kit online.'
     NoKit: 'None'
@@ -51,6 +52,24 @@ Messages:
     InvalidNumber: '%prefix% &cInvalid number "%number%".'
     OverflowItemsLost: '%prefix% &c%number% items could not fit in your inventory and were lost.'
     InvalidKitName: '%prefix% &cInvalid kit name: use letters, numbers and _ only.'
+  Experience:
+    Kill: '%prefix% &b+%experience% XP &7for killing &b%victim%&7.'
+    Killstreak: '%prefix% &b+%experience% XP &7for your killstreak of &b%streak% Kills&7.'
+    Repeated: '%prefix% &7No XP: you have killed &b%victim% &7too many times recently.'
+  Bounty:
+    Killstreak: '%prefix% &b%player% &7is on &b%streak% Kills&7. Kill them to claim &b%bounty% XP&7.'
+    Placed: '%prefix% &b%player% &7added &b%amount% XP &7to the bounty on &b%target%&7. It is now &b%bounty% XP&7.'
+    Claimed: '%prefix% &b%killer% &7claimed the &b%bounty% XP &7bounty on &b%victim%&7.'
+    Amount: '%prefix% &7The bounty on &b%player% &7is &b%bounty% XP&7.'
+    None: '%prefix% &7There is no bounty on &b%player%&7.'
+    ListTitle: '%prefix% &b&lHighest bounties'
+    ListLine: ' &7#%rank% &b%player% &8» &b%bounty% XP'
+    ListEmpty: '%prefix% &7There are no bounties right now.'
+    Usage: '%prefix% &7Add your XP to a bounty: &b/bounty <player> <amount>&7.'
+    Self: '%prefix% &7You cannot place a bounty on yourself.'
+    Minimum: '%prefix% &7A bounty takes at least &b%minimum% XP&7.'
+    NotEnough: '%prefix% &7You only have &b%experience% XP&7.'
+    Disabled: '%prefix% &7Bounties are disabled.'
   Stats:
     Message:
     - '&7&m                                &r'
@@ -58,6 +77,7 @@ Messages:
     - ' &b&lStats for %player%'
     - ' &aLevel: &7%level%/%max_level%'
     - ' &aExperience: &7%xp%/%max_xp%'
+    - ' &aBounty: &7%bounty% XP'
     - ' &aKills: &7%kills%'
     - ' &aDeaths: &7%deaths%'
     - ' '

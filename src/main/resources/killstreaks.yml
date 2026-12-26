@@ -4,12 +4,14 @@
 
 KillStreaks:
   3:
+    Experience: 15
     Sound:
       Sound: ENDERDRAGON_GROWL
       Pitch: 1
     Message:
       Message: '%prefix% &b%player% &7is on a killstreak of &b%streak% Kills&7.'
   6:
+    Experience: 30
     Title:
       Title: '&c&lKill Streak'
       Subtitle: '&6%player% &7is on a &6%streak% &7kill streak.'
@@ -19,6 +21,7 @@ KillStreaks:
     Message:
       Message: '%prefix% &b%player% &7is on a killstreak of &b%streak% Kills&7.'
   10:
+    Experience: 60
     Title:
       Title: '&c&lKill Streak'
       Subtitle: '&6%player% &7is on a &6%streak% &7kill streak.'

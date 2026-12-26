@@ -14,11 +14,14 @@ public class Leaderboard {
     public Leaderboard(String name, List<TopEntry> initialRankings, int maxSize) {
         this.name = name;
         this.rankings = initialRankings;
+        this.rankings.removeIf(entry -> entry.getValue() <= 0); // nobody is ranked for having none
         this.maxSize = maxSize;
     }
 
     public synchronized void updateRankings(TopEntry playerEntry) {
-        if (rankingsContainPlayer(playerEntry.getIdentifier())) {
+        if (playerEntry.getValue() <= 0) {
+            rankings.removeIf(entry -> entry.getIdentifier().equals(playerEntry.getIdentifier()));
+        } else if (rankingsContainPlayer(playerEntry.getIdentifier())) {
             // Update the player's score if they are already in the leaderboard
             updatePlayerEntryInRanking(playerEntry);
         } else if (rankings.size() < maxSize || playerEntry.getValue() > rankings.get(rankings.size() - 1).getValue()) {

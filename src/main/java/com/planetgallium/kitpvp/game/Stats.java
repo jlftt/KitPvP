@@ -48,22 +48,48 @@ public class Stats {
     }
 
     public void removeExperience(String username, int amount) {
-        if (levels.getBoolean("Levels.Levels.Enabled")) {
+        if (amount > 0 && isLevelsEnabled()) {
             int currentExperience = getStat("experience", username);
-            setStat("experience", username, currentExperience >= amount ? currentExperience - amount : 0);
+            setStat("experience", username, Math.max(0, currentExperience - amount));
+            updateExperienceBar(Bukkit.getPlayerExact(username));
         }
     }
 
-    public void addExperience(Player p, int experienceToAdd) {
-        if (levels.getBoolean("Levels.Levels.Enabled")) {
-            int currentExperience = getStat("experience", p.getName());
-            int newExperience = currentExperience + applyPossibleXPMultiplier(p, experienceToAdd);
-            setStat("experience", p.getName(), newExperience);
-            if (newExperience >= getRegularOrRelativeNeededExperience(p.getName())) {
-                levelUp(p);
-                Bukkit.getPluginManager().callEvent(new PlayerLevelUpEvent(p, getStat("level", p.getName())));
-            }
+    /**
+     * Gives experience, times the kp.xpmultiplier of the player, and the levels it is enough for.
+     * Returns what they really earned: 0 when levels are disabled or at the maximum level.
+     */
+    public int addExperience(Player p, int experienceToAdd) {
+        return addExactExperience(p, applyPossibleXPMultiplier(p, experienceToAdd));
+    }
+
+    /** Same without the multiplier: for experience another player paid, or that was already announced. */
+    public int addExactExperience(Player p, int experienceToAdd) {
+        String username = p.getName();
+        if (experienceToAdd <= 0 || !isLevelsEnabled() || isMaximumLevel(username)) {
+            return 0;
         }
+
+        setStat("experience", username, getStat("experience", username) + experienceToAdd);
+
+        // What is left over counts for the next level, and a big reward can be worth several
+        int needed = getRegularOrRelativeNeededExperience(username);
+        while (needed > 0 && !isMaximumLevel(username) && getStat("experience", username) >= needed) {
+            setStat("experience", username, getStat("experience", username) - needed);
+            levelUp(p);
+            needed = getRegularOrRelativeNeededExperience(username);
+        }
+
+        updateExperienceBar(p);
+        return experienceToAdd;
+    }
+
+    public boolean isLevelsEnabled() {
+        return levels.getBoolean("Levels.Levels.Enabled");
+    }
+
+    private boolean isMaximumLevel(String username) {
+        return getStat("level", username) >= levels.getInt("Levels.Options.Maximum-Level");
     }
 
     private int applyPossibleXPMultiplier(Player p, int experience) {
@@ -71,31 +97,56 @@ public class Stats {
         return (int) (experience * xpMultiplier);
     }
 
-    public void levelUp(Player p) {
+    private void levelUp(Player p) {
         String username = p.getName();
-
-        int currentLevel = getStat("level", username);
-        if (currentLevel < levels.getInt("Levels.Options.Maximum-Level")) {
-
-            int newLevel = currentLevel + 1;
-            setStat("level", username, newLevel);
-            setStat("experience", username, 0);
-
-            List<String> levelUpCommands = levels.getStringList("Levels.Commands-On-Level-Up");
-            Toolkit.runCommands(p, levelUpCommands, "%level%", String.valueOf(newLevel));
-
-            if (levels.contains("Levels.Levels." + newLevel + ".Commands")) {
-                List<String> commandsList = levels.getStringList("Levels.Levels." + newLevel + ".Commands");
-                Toolkit.runCommands(p, commandsList, "%level%", String.valueOf(newLevel));
-            }
-
-            p.sendMessage(resources.getMessages().fetchString("Messages.Other.Level")
-                                  .replace("%level%", String.valueOf(newLevel)));
-            Toolkit.playSoundToPlayer(p, "ENTITY_PLAYER_LEVELUP", 1);
-
-        } else {
-            setStat("experience", username, 0);
+        int newLevel = getStat("level", username) + 1;
+        setStat("level", username, newLevel);
+        if (isMaximumLevel(username)) {
+            setStat("experience", username, 0); // nothing left to fill
         }
+
+        List<String> levelUpCommands = levels.getStringList("Levels.Commands-On-Level-Up");
+        Toolkit.runCommands(p, levelUpCommands, "%level%", String.valueOf(newLevel));
+
+        if (levels.contains("Levels.Levels." + newLevel + ".Commands")) {
+            List<String> commandsList = levels.getStringList("Levels.Levels." + newLevel + ".Commands");
+            Toolkit.runCommands(p, commandsList, "%level%", String.valueOf(newLevel));
+        }
+
+        p.sendMessage(resources.getMessages().fetchString("Messages.Other.Level")
+                              .replace("%level%", String.valueOf(newLevel)));
+        Toolkit.playSoundToPlayer(p, "ENTITY_PLAYER_LEVELUP", 1);
+
+        int announceEvery = levels.getInt("Levels.Options.Announce-Every-Levels");
+        if (announceEvery > 0 && newLevel % announceEvery == 0) {
+            String announcement = resources.getMessages().fetchString("Messages.Other.LevelAnnounce")
+                    .replace("%player%", username)
+                    .replace("%level%", String.valueOf(newLevel));
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                if (!online.equals(p) && !announcement.isEmpty()) {
+                    online.sendMessage(announcement);
+                }
+            }
+        }
+
+        Bukkit.getPluginManager().callEvent(new PlayerLevelUpEvent(p, newLevel));
+    }
+
+    /** Whether the experience bar of the players in the arena shows their KitPvP level instead of the vanilla one. */
+    public boolean isExperienceBarUsed() {
+        return isLevelsEnabled() && levels.getBoolean("Levels.Options.Show-In-Experience-Bar");
+    }
+
+    public void updateExperienceBar(Player p) {
+        if (p == null || !isExperienceBarUsed() || !Toolkit.inArena(p) || !isPlayerRegistered(p.getName())) {
+            return;
+        }
+
+        int needed = getRegularOrRelativeNeededExperience(p.getName());
+        float progress = needed <= 0 || isMaximumLevel(p.getName()) ? 1f :
+                (float) getStat("experience", p.getName()) / needed;
+        p.setLevel(Math.max(0, getStat("level", p.getName())));
+        p.setExp(Math.max(0f, Math.min(1f, progress)));
     }
 
     public void addToStat(String identifier, String username, int amount) {
@@ -160,7 +211,8 @@ public class Stats {
         if (levels.contains("Levels.Levels." + level + ".Experience-To-Level-Up")) {
             return levels.getInt("Levels.Levels." + level + ".Experience-To-Level-Up");
         }
-        return levels.getInt("Levels.Options.Experience-To-Level-Up");
+        return levels.getInt("Levels.Options.Experience-To-Level-Up") +
+                Math.max(0, level) * levels.getInt("Levels.Options.Experience-Added-Per-Level");
     }
 
 }

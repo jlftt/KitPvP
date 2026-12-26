@@ -25,7 +25,9 @@ import org.bukkit.scheduler.BukkitRunnable;
 import com.planetgallium.kitpvp.Game;
 import com.planetgallium.kitpvp.game.Arena;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class DeathListener implements Listener {
 
@@ -33,6 +35,7 @@ public class DeathListener implements Listener {
 	private final Arena arena;
 	private final Resources resources;
 	private final Resource config;
+	private final Map<String, RepeatedKills> repeatedKills = new HashMap<>();
 	
 	public DeathListener(Game plugin) {
 		this.plugin = plugin;
@@ -51,6 +54,10 @@ public class DeathListener implements Listener {
 
 			if (config.getBoolean("Arena.PreventDeathDrops")) {
 				e.getDrops().clear();
+			}
+
+			if (arena.getStats().isExperienceBarUsed()) {
+				e.setDroppedExp(0); // the bar holds their KitPvP level, not vanilla experience to drop
 			}
 
 			CacheManager.getPotionSwitcherUsers().remove(victim.getName());
@@ -263,7 +270,7 @@ public class DeathListener implements Listener {
 		if (victim != null && killer != null) {
 			if (!victim.getName().equals(killer.getName())) {
 				arena.getStats().addToStat("kills", killer.getName(), 1);
-				arena.getStats().addExperience(killer, resources.getLevels().getInt("Levels.Options.Experience-Given-On-Kill"));
+				rewardKill(killer, victim);
 
 				List<String> killCommands = config.getStringList("Kill.Commands");
 				killCommands = Toolkit.replaceInList(killCommands, "%victim%", victim.getName());
@@ -278,6 +285,65 @@ public class DeathListener implements Listener {
 					}.runTaskLater(plugin, 20L);
 				}
 			}
+		}
+	}
+
+	/** The killstreak, and everything a kill is worth in level experience: the kill, the streak and the bounty. */
+	private void rewardKill(Player killer, Player victim) {
+		int streak = arena.getKillStreaks().addKill(killer);
+		boolean repeated = isRepeatedKill(killer, victim);
+
+		if (!repeated) {
+			int killExperience = arena.getStats().addExperience(killer,
+					resources.getLevels().getInt("Levels.Options.Experience-Given-On-Kill"));
+			sendExperienceMessage(killer, "Messages.Experience.Kill", killExperience, victim, streak);
+
+			int streakExperience = arena.getStats().addExperience(killer,
+					arena.getKillStreaks().getExperienceReward(streak));
+			sendExperienceMessage(killer, "Messages.Experience.Killstreak", streakExperience, victim, streak);
+
+			arena.getBounties().growWithStreak(killer, streak);
+		} else if (arena.getStats().isLevelsEnabled()) {
+			killer.sendMessage(resources.getMessages().fetchString("Messages.Experience.Repeated")
+					.replace("%victim%", victim.getName()));
+		}
+
+		// Always paid: a bounty only grows with kills that count, or with experience someone gave up
+		arena.getBounties().claim(killer, victim);
+	}
+
+	private void sendExperienceMessage(Player killer, String path, int experience, Player victim, int streak) {
+		String message = resources.getMessages().fetchString(path);
+		if (experience > 0 && !message.isEmpty()) {
+			killer.sendMessage(message.replace("%experience%", String.valueOf(experience))
+					.replace("%victim%", victim.getName())
+					.replace("%streak%", String.valueOf(streak)));
+		}
+	}
+
+	/** Killing the same player over and over earns nothing past a number of kills, until some time has passed. */
+	private boolean isRepeatedKill(Player killer, Player victim) {
+		int maximumKills = resources.getLevels().getInt("Levels.Options.Same-Victim.Maximum-Kills");
+		if (maximumKills <= 0) {
+			return false;
+		}
+
+		long now = System.currentTimeMillis();
+		long duration = resources.getLevels().getInt("Levels.Options.Same-Victim.Minutes") * 60_000L;
+		repeatedKills.values().removeIf(kills -> now - kills.since >= duration);
+
+		RepeatedKills kills = repeatedKills.computeIfAbsent(killer.getUniqueId() + ">" + victim.getUniqueId(),
+				key -> new RepeatedKills(now));
+		kills.count++;
+		return kills.count > maximumKills;
+	}
+
+	private static class RepeatedKills {
+		private final long since;
+		private int count;
+
+		private RepeatedKills(long since) {
+			this.since = since;
 		}
 	}
 

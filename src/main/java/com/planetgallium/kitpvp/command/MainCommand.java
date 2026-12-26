@@ -1,9 +1,11 @@
 package com.planetgallium.kitpvp.command;
 
 import com.cryptomorin.xseries.XSound;
+import com.planetgallium.database.TopEntry;
 import com.planetgallium.kitpvp.Game;
 import com.planetgallium.kitpvp.api.Kit;
 import com.planetgallium.kitpvp.game.Arena;
+import com.planetgallium.kitpvp.game.Bounties;
 import com.planetgallium.kitpvp.util.*;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -42,12 +44,24 @@ public class MainCommand implements CommandExecutor {
     // Commands run on the server thread, one at a time.
     private boolean permissionDenied;
 
+    /** /bounty ... is /kp bounty ... */
+    public boolean onBountyCommand(CommandSender sender, Command command, String alias, String[] args) {
+        String[] kitPvPArgs = new String[args.length + 1];
+        kitPvPArgs[0] = "bounty";
+        System.arraycopy(args, 0, kitPvPArgs, 1, args.length);
+        return onCommand(sender, command, alias, kitPvPArgs);
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String alias, String[] args) {
         permissionDenied = false;
 
         if (args.length == 0) {
             executeInfoCommand(sender);
+            return true;
+
+        } else if (isCommand(args, sender, "bounty", "kp.command.bounty")) {
+            executeBountyCommand(sender, args);
             return true;
 
         } else if (args.length == 1) {
@@ -207,6 +221,8 @@ public class MainCommand implements CommandExecutor {
         sender.sendMessage(Toolkit.translate("&7- &b/kp clear <player> &7Clears a kit for a player."));
         sender.sendMessage(Toolkit.translate("&7- &b/kp stats &7View your stats."));
         sender.sendMessage(Toolkit.translate("&7- &b/kp stats <player> &7View the stats of another player."));
+        sender.sendMessage(Toolkit.translate("&7- &b/bounty &7Lists the highest bounties."));
+        sender.sendMessage(Toolkit.translate("&7- &b/bounty <player> [amount] &7View a bounty, or add your experience to it."));
         sender.sendMessage(Toolkit.translate("&7- &b/kp menu &7Displays the kits menu."));
         sender.sendMessage(Toolkit.translate("&7- &b/kp setstats <player> <type> <amount> &7Change stats of a player."));
         sender.sendMessage(Toolkit.translate(" "));
@@ -319,12 +335,84 @@ public class MainCommand implements CommandExecutor {
         }
     }
 
+    private void executeBountyCommand(CommandSender sender, String[] args) {
+        Bounties bounties = arena.getBounties();
+        if (!bounties.isEnabled()) {
+            sender.sendMessage(messages.fetchString("Messages.Bounty.Disabled"));
+            return;
+        }
+
+        if (args.length == 1) {
+            List<TopEntry> rankings = bounties.getRankings();
+            if (rankings.isEmpty()) {
+                sender.sendMessage(messages.fetchString("Messages.Bounty.ListEmpty"));
+            } else {
+                sender.sendMessage(messages.fetchString("Messages.Bounty.ListTitle"));
+            }
+            for (int i = 0; i < Math.min(10, rankings.size()); i++) {
+                sender.sendMessage(messages.fetchString("Messages.Bounty.ListLine")
+                        .replace("%rank%", String.valueOf(i + 1))
+                        .replace("%player%", rankings.get(i).getIdentifier())
+                        .replace("%bounty%", String.valueOf(rankings.get(i).getValue())));
+            }
+            sender.sendMessage(messages.fetchString("Messages.Bounty.Usage"));
+
+        } else if (args.length == 2) {
+            int amount = bounties.getBounty(args[1]);
+            sender.sendMessage(messages.fetchString(amount > 0 ? "Messages.Bounty.Amount" : "Messages.Bounty.None")
+                    .replace("%player%", args[1])
+                    .replace("%bounty%", String.valueOf(amount)));
+
+        } else if (args.length == 3 && sender instanceof Player) {
+            placeBounty((Player) sender, args[1], args[2]);
+
+        } else {
+            sender.sendMessage(messages.fetchString("Messages.Bounty.Usage"));
+        }
+    }
+
+    private void placeBounty(Player payer, String targetName, String possibleAmount) {
+        Player target = Bukkit.getPlayerExact(targetName);
+        if (target == null || !payer.canSee(target)) {
+            payer.sendMessage(messages.fetchString("Messages.Error.Offline"));
+            return;
+        }
+
+        if (target.equals(payer)) {
+            payer.sendMessage(messages.fetchString("Messages.Bounty.Self"));
+            return;
+        }
+
+        int amount = Toolkit.parseNonNegativeInt(possibleAmount);
+        if (amount < 0) {
+            payer.sendMessage(messages.fetchString("Messages.Error.InvalidNumber")
+                    .replace("%number%", possibleAmount));
+            return;
+        }
+
+        int minimum = Math.max(1, config.getInt("Bounty.Minimum-Placed"));
+        if (amount < minimum) {
+            payer.sendMessage(messages.fetchString("Messages.Bounty.Minimum")
+                    .replace("%minimum%", String.valueOf(minimum)));
+            return;
+        }
+
+        int experience = arena.getStats().getStat("experience", payer.getName());
+        if (amount > experience) {
+            payer.sendMessage(messages.fetchString("Messages.Bounty.NotEnough")
+                    .replace("%experience%", String.valueOf(Math.max(0, experience))));
+            return;
+        }
+
+        arena.getBounties().place(payer, target, amount);
+    }
+
     private void executeSetStatsCommand(CommandSender sender, String[] args) {
         String playerName = args[1];
         String statsIdentifier = args[2].toLowerCase(); // stats are stored under lower case names
         String possibleAmount = args[3];
 
-        if (isValidStatIdentifier(statsIdentifier, true)) {
+        if (isValidStatIdentifier(statsIdentifier, true) || statsIdentifier.equals("bounty")) {
 
             int amount = Toolkit.parseNonNegativeInt(possibleAmount);
             if (amount < 0) {
@@ -338,9 +426,14 @@ public class MainCommand implements CommandExecutor {
                 return;
             }
 
-            arena.getStats().setStat(statsIdentifier, playerName, amount);
-            // An offline player's stats are only loaded for this change: saved, then dropped from the cache
-            arena.getStats().pushCachedStatsToDatabase(playerName, Bukkit.getPlayerExact(playerName) == null);
+            if (statsIdentifier.equals("bounty")) {
+                arena.getBounties().setBounty(plugin.getDatabase().usernameToUUID(playerName), playerName, amount);
+            } else {
+                arena.getStats().setStat(statsIdentifier, playerName, amount);
+                arena.getStats().updateExperienceBar(Bukkit.getPlayerExact(playerName));
+                // An offline player's stats are only loaded for this change: saved, then dropped from the cache
+                arena.getStats().pushCachedStatsToDatabase(playerName, Bukkit.getPlayerExact(playerName) == null);
+            }
 
             sender.sendMessage(resources.getMessages().fetchString("Messages.Commands.SetStats")
                     .replace("%player%", playerName)
@@ -350,7 +443,7 @@ public class MainCommand implements CommandExecutor {
         } else {
             sender.sendMessage(resources.getMessages().fetchString("Messages.Error.InvalidType")
                     .replace("%type%", statsIdentifier)
-                    .replace("%types%", "kills, deaths, level, experience"));
+                    .replace("%types%", "kills, deaths, level, experience, bounty"));
         }
     }
 

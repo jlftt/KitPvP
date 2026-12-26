@@ -5,10 +5,20 @@
 Levels:
   Options:
     Experience-To-Level-Up: 100
-    Experience-Given-On-Kill: 15
+    # Added for each level already reached: with 5, level 10 to 11 takes 150
+    Experience-Added-Per-Level: 5
+    Experience-Given-On-Kill: 20
     Experience-Taken-On-Death: 5
     Minimum-Level: 0
     Maximum-Level: 100
+    # The vanilla experience bar shows the KitPvP level and its progress while in an arena
+    Show-In-Experience-Bar: true
+    # Tells everyone when a player reaches a multiple of this level, 0 to disable
+    Announce-Every-Levels: 10
+    # Killing the same player more than this in these minutes gives no experience, 0 to disable
+    Same-Victim:
+      Maximum-Kills: 5
+      Minutes: 10
   Commands-On-Level-Up: []
   Levels:
     0:

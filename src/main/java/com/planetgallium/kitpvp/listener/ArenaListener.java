@@ -14,6 +14,7 @@ import org.bukkit.event.entity.*;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.hanging.HangingBreakEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerExpChangeEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
@@ -52,6 +53,14 @@ public class ArenaListener implements Listener {
 		
 	}
 	
+	/** Vanilla experience would mix with the KitPvP level shown in the experience bar. */
+	@EventHandler
+	public void onExperience(PlayerExpChangeEvent e) {
+		if (arena.getStats().isExperienceBarUsed() && Toolkit.inArena(e.getPlayer())) {
+			e.setAmount(0);
+		}
+	}
+
 	@EventHandler
 	public void onItemDamage(PlayerItemDamageEvent e) {
 		if (Toolkit.inArena(e.getPlayer()) && config.getBoolean("Arena.PreventItemDurabilityDamage")) {

@@ -22,6 +22,18 @@ Items:
 Chat:
   Format: '%level% &e%player% &f%message%'
   Enabled: true
+Bounty:
+  Enabled: true
+  # The least experience a player can add to a bounty with /bounty <player> <amount>
+  Minimum-Placed: 10
+  # A bounty grows by itself on players with a long killstreak
+  Killstreak:
+    Start: 5
+    Experience: 50
+    Experience-Per-Kill: 10
+    Maximum: 500
+    Announce-Every-Kills: 5
+
 Combat:
   KillCreditSeconds: 15
   HitSound:

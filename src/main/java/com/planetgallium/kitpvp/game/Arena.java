@@ -32,6 +32,7 @@ public class Arena {
 	private final Kits kits;
 	private final Abilities abilities;
 	private final KillStreaks killstreaks;
+	private final Bounties bounties;
 	private final Cooldowns cooldowns;
 	private final Menus menus;
 
@@ -51,6 +52,7 @@ public class Arena {
 		this.kits = new Kits(plugin, this);
 		this.abilities = new Abilities(plugin);
 		this.killstreaks = new KillStreaks(resources);
+		this.bounties = new Bounties(plugin);
 		this.cooldowns = new Cooldowns(plugin, this);
 		this.menus = new Menus(resources);
 	}
@@ -96,6 +98,7 @@ public class Arena {
 		}
 		
 		p.setExp(0f);
+		stats.updateExperienceBar(p);
 		p.setFoodLevel(20);
 
 		if (giveItems) {
@@ -126,6 +129,9 @@ public class Arena {
 		}
 		
 		p.setExp(0f);
+		if (stats.isExperienceBarUsed()) {
+			p.setLevel(0); // shows the KitPvP level only while in the arena
+		}
 		p.setFoodLevel(20);
 
 		if (resources.getScoreboard().getBoolean("Scoreboard.General.Enabled")) {
@@ -253,6 +259,8 @@ public class Arena {
 	
 	public KillStreaks getKillStreaks() { return killstreaks; }
 	
+	public Bounties getBounties() { return bounties; }
+
 	public Cooldowns getCooldowns() { return cooldowns; }
 
 	public Menus getMenus() { return menus; }

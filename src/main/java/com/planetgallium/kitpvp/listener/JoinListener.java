@@ -28,6 +28,7 @@ public class JoinListener implements Listener {
 		Player p = e.getPlayer();
 
 		arena.getStats().createPlayer(p);
+		arena.getBounties().updateUsername(p);
 
 		enterArena(p);
 	}
@@ -43,6 +44,7 @@ public class JoinListener implements Listener {
 	// on entering the arena, so staff can come over from another server or world without losing anything
 	private void enterArena(Player p) {
 		if (!Toolkit.inArena(p) || p.hasPermission("kp.arena.bypass")) {
+			arena.getStats().updateExperienceBar(p);
 			return;
 		}
 

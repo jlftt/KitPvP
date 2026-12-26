@@ -30,6 +30,7 @@ public class Placeholders extends PlaceholderExpansion {
 		placeholderAPItoBuiltIn.put("stats_experience", "%xp%");
 		placeholderAPItoBuiltIn.put("stats_level", "%level%");
 		placeholderAPItoBuiltIn.put("player_killstreak", "%streak%");
+		placeholderAPItoBuiltIn.put("player_bounty", "%bounty%");
 		placeholderAPItoBuiltIn.put("player_kit", "%kit%");
 		placeholderAPItoBuiltIn.put("max_level", "%max_level%");
 		placeholderAPItoBuiltIn.put("max_xp", "%max_xp%");
@@ -62,7 +63,8 @@ public class Placeholders extends PlaceholderExpansion {
 			topValue = 1; // use the top player
 		}
 
-		TopEntry entry = arena.getLeaderboards().getTopN(topType, topValue);
+		TopEntry entry = topType.equals("bounty") ? arena.getBounties().getTopN(topValue) :
+				arena.getLeaderboards().getTopN(topType, topValue);
 		boolean isUsernamePlaceholder = topIdentifier.equals("player");
 
 		return isUsernamePlaceholder ? entry.getIdentifier() : String.valueOf(entry.getValue());
